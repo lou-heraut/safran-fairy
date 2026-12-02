@@ -22,7 +22,7 @@ from .report import banner, humain, line, phase, summary
 # 0,17 s instead of 8,70 s. The time depth barely changes those reads, and a
 # small one keeps map reads fast, so it is fixed rather than derived from the
 # file length: that way the layout of the assembled file does not depend on
-# which yearly file comes first. Measured, see chantier.md phase 4.
+# which yearly file comes first. Measured, see dev/decisions.md.
 TIME_CHUNK = 128
 SPACE_CHUNK = 16
 
@@ -122,7 +122,7 @@ def add_time_bounds(ds, bornes):
     Notes:
         - Le sens de ]06UTC-06UTC] est établi sur les données, sur 53 241 jours
           de fonte nivale ; celui de ]18UTC-18UTC] par corrélation. Voir
-          chantier.md.
+          dev/decisions.md.
         - Rien n'est ajouté pour une valeur instantanée ou une fenêtre inconnue.
     """
     debut_h, fin_h = (int(v) for v in bornes.split(":"))

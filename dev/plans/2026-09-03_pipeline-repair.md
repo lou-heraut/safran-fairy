@@ -1,10 +1,11 @@
-# Chantier
+# Réparation du pipeline après la recomposition de SIM2
 
-Où en est la réparation du pipeline, et ce qu'il reste à faire. Les faits
-durables sont dans [CLAUDE.md](CLAUDE.md), les détails chiffrés de chaque
-décision dans les messages de commit.
+État : terminé le 2 décembre 2026. Ouvert le 3 septembre 2026.
 
-Ouvert le 3 septembre 2026.
+Le fichier de travail de la réparation, gardé pour son histoire. Ce qui restait
+à faire est passé dans [ROADMAP.md](../../ROADMAP.md), les repères qu'elle a
+établis dans [dev/decisions.md](../decisions.md), et les détails chiffrés de
+chaque décision sont dans les messages de commit.
 
 ## Ce qui s'est passé
 
@@ -23,12 +24,13 @@ dont le résultat dépendait de l'ordre des opérations et de l'état du disque.
 rien ne relisait un fichier avant de le publier. C'est ce que la réécriture
 corrige, plus que le symptôme.
 
-## Où on en est
+## Où elle s'est arrêtée
 
 La production tourne seule. Constaté le 2 décembre sur ce qui est en ligne :
 les 26 items du catalogue ont été republiés la nuit même, à 03:15 UTC, et
-couvrent tous 1958-08-01 à 2026-11-30. Restent deux liens de la fiche
-Dataverse, l'hygiène du dépôt, et des améliorations qui ne sont pas engagées.
+couvrent tous 1958-08-01 à 2026-11-30. Les deux derniers liens de la fiche
+Dataverse ont été corrigés le même jour. L'hygiène du dépôt et les
+améliorations non engagées sont passées dans la feuille de route.
 
 ```
 phase 0   S3 assaini            fait, plus aucun fichier hérité
@@ -39,25 +41,13 @@ phase 4   fichier NetCDF        fait
 phase 5   catalogue STAC        fait
 phase 6   flux et empreinte     fait
 phase 7   documentation         fait
-phase 8   hygiène du dépôt      partiellement fait
+phase 8   hygiène du dépôt      reprise le 2 décembre, voir dev/plans/
 ```
 
-La cible est **un fichier NetCDF par variable**, couvrant toute la chronique,
-nommé avec sa couverture. Le triptyque historical, previous, latest reposait sur
-l'idée qu'une partie du passé était figée, ce que le rythme de publication du
-producteur contredit.
+La forme visée, un fichier par variable assemblé depuis les fichiers annuels,
+est décrite dans [dev/decisions.md](../decisions.md).
 
-Les fichiers annuels convertis sont la seule source de vérité, et la sortie une
-pure concaténation, sans état ni mutation :
-
-```
-sortie(VAR) = concat(année_1958, …, année_N)
-              ++ glissant[ jours strictement postérieurs à fin(année_N) ]
-```
-
-Aucun `glob` ne décide plus de rien.
-
-## Ce qui reste
+## Ce qui a été fait
 
 ### Phase 3, remettre la production en route
 
@@ -95,28 +85,26 @@ publique de l'entrepôt.
 - [x] **« Détails des fichiers » décrivait le triptyque.** La description
       présente le fichier unique par variable, et dit que les trois anciens
       ont été retirés le 9 septembre.
-- [ ] le lien vers le code source pointe sur `github.com/louis-heraut`, qui
-      redirige en 301 vers `lou-heraut`. Corrigé dans la description, mais pas
-      dans le champ de métadonnées « workflowCodeRepository », qui le porte
-      encore.
+- [x] le lien vers le code source pointait sur `github.com/louis-heraut`, qui
+      redirige en 301 vers `lou-heraut`. Corrigé dans la description par la
+      version 12, et dans le champ « workflowCodeRepository » par la
+      version 13, le 2 décembre.
 - [x] `data-access.html` présentait l'adresse de navigation comme lisible par
       les machines. Corrigé (`972d70c`) et redéposé, même somme MD5 que le
       fichier du dépôt.
-- [ ] le lien du même fichier, « Ouvrir le catalogue SAFRAN Fairy (JSON) »,
-      pointe encore sur l'interface de navigation,
-      `catalog.riverly-data-lake.inrae.fr/safran-fairy/collection.json`, qui
-      répond une page et non du JSON.
+- [x] le lien du même fichier, « Ouvrir le catalogue SAFRAN Fairy (JSON) »,
+      pointait sur l'interface de navigation, qui répond une page et non du
+      JSON. Deux liens à la place, l'un pour naviguer, l'autre vers le JSON du
+      S3, redéposés en version 13 le 2 décembre. La même version a corrigé
+      l'emprise, qui s'arrêtait à 50,885° N quand la grille a des points
+      jusqu'à 51,121° N, et la description de la grille, dite régulière en
+      degrés alors qu'elle l'est en mètres.
 - [x] le PDF de description des variables référencé par la fiche est bien la
       documentation à jour, malgré le changement des identifiants de ressource
       en juillet.
 
 ### Phase 8, hygiène du dépôt
 
-- [ ] renommer le dépôt en `get-data-meteofrance-sim2`, le paquet en `sim2/`, le
-      script d'entrée en `sync_sim2.py`. « SAFRAN Fairy » reste le nom d'usage
-      du service, y compris dans le préfixe S3 et les identifiants STAC.
-- [ ] `pyproject.toml` à la place de `requirements.txt`, avec `SCRIPT_VERSION`
-      comme version unique de vérité, propagée à `CITATION.cff`.
 - [x] **affichages refondus.** Ils supposaient que chaque étape ne tournait
       qu'une fois : depuis la boucle, `tprint` était appelé 210 fois et chaque
       `RÉSUMÉ` portait sur un seul fichier. La phase de traitement passe de
@@ -136,89 +124,16 @@ publique de l'entrepôt.
       Retiré au passage : le bloc de 97 lignes commentées de `upload_s3.py`, et
       l'annonce `142x134 points de grille` que la ligne suivante corrigeait.
 
-### Améliorations identifiées, non engagées
+### Améliorations faites en route
 
-- [ ] faire reposer la décision d'envoi sur `file:checksum` plutôt que sur la
-      taille, maintenant que le catalogue publié le porte. La comparaison
-      actuelle laisserait passer deux contenus de taille rigoureusement identique, ce qui est
-      hautement improbable mais n'est pas une preuve.
-- [ ] `cfchecker` sur les fichiers produits, et ce contrôle dans `check.py`.
 - [x] vérifier le rendu dans l'instance STAC Browser de
       `catalog.riverly-data-lake.inrae.fr`. C'est ce coup d'œil qui a trouvé
       l'emprise fausse.
 - [x] **contrôler le catalogue avant de le publier.** `check.check_catalog()`
-      applique les sept points listés plus bas et `main.py --ui` s'arrête si
-      un document est rejeté. Éprouvé sur le catalogue publié, accepté, et sur
-      sept défauts fabriqués, tous attrapés, dont les deux qui étaient
-      réellement passés en ligne.
-- [ ] refuser à la publication un fichier dont la variable n'est pas déclarée
-      dans le fichier de métadonnées. `parse_filename` reconnaît
-      `ETP_Q_H0175_QUOT_SIM2_…` comme une sortie valide : un fichier étranger
-      au jeu, déposé dans `04_data-output`, partirait sur le S3 et dans le
-      catalogue. Rien ne l'y met aujourd'hui, mais rien ne l'empêche.
-
-## Ce que vérifie le contrôle du catalogue
-
-Les sept points de `check.check_catalog()`, le pendant pour le catalogue de ce
-que `check_file()` fait pour les NetCDF. Les quatre premiers viennent chacun
-d'un défaut constaté, les autres du même raisonnement appliqué à ce qui n'est
-pas encore arrivé.
-
-1. **Les documents sont valides.** Tous les items publiés avant la refonte
-   étaient invalides sur `'collection' is a required property`, des mois durant,
-   sans que personne le voie : STAC Browser est tolérant. La validation précède
-   désormais toute publication, quand `stac_valid` est installé, ce que
-   `requirements.txt` laisse facultatif.
-2. **L'emprise couvre la grille.** Que la bbox de chaque item contienne les
-   9 892 points du fichier de référence. C'est ce qui manquait le 9 septembre.
-3. **Une variable déclarée par item, et tous les items attendus.** Un envoi
-   qui échoue donnerait un catalogue de 23 items sans que rien ne le dise, et
-   une variable étrangère au jeu s'y glisserait sans être vue.
-4. **Les assets répondent et font la taille annoncée.** Une requête HEAD par
-   item, 26 en tout : c'est ce qui distingue un catalogue juste d'un catalogue
-   qui décrit des fichiers absents.
-5. **Chaque asset porte son empreinte.** Le `file:checksum` n'est calculé que
-   si la copie locale correspond à l'octet près ; sans contrôle, son absence
-   passe inaperçue.
-6. **Les liens `child` étrangers survivent.** Le catalogue racine conserve
-   ceux qui ne viennent pas de ce dépôt, et rien ne vérifie qu'ils sont encore
-   là après régénération.
-7. **La licence déclarée est celle des données.** Licence Ouverte 2.0 d'Etalab,
-   jamais celle du code.
-
-## Questions ouvertes
-
-**Les huit variables sans `standard_name`.** Tranché le 3 septembre : on garde
-les millimètres, le projet redistribuant la donnée sans en retoucher la
-présentation. À rouvrir seulement si un utilisateur en exprime le besoin.
-
-**Le nom du paquet Python.** `sim2/` serait cohérent avec `onde/` et `vigieau/`
-chez les voisins, mais fait disparaître `safran_fairy` du code alors que
-`safran-fairy` reste dans les URL publiques. Sans urgence.
-
-**Compter les téléchargements.** Ouverte le 2 décembre, rien n'est tranché. Ni
-le catalogue ni son interface de navigation ne voient un téléchargement : les
-assets pointent directement sur le S3 (`catalog.py`, `"href": fichier["url"]`),
-et le fichier va du stockage au client. Le stockage répond
-`Server: StorageGRID/11.9.0.15`, constaté le 2 décembre.
-
-D'après la documentation NetApp, lue par les extraits d'un moteur de recherche
-parce que ses pages refusent la lecture automatique : chaque lecture réussie
-produit un message d'audit `SGET`, qui porte le bucket et la clé d'accès, vide
-pour un accès anonyme. Les notifications de bucket ne couvrent que la création,
-la suppression et la restauration, aucune lecture. Ces journaux d'audit sont
-sans doute du côté des administrateurs de MESO@LR, à confirmer avec eux. Non
-vérifié : si StorageGRID offre au propriétaire d'un bucket un journal d'accès
-à la manière d'AWS (`PutBucketLogging`).
-
-Trois pistes, de la plus légère à la plus lourde : demander à MESO@LR un extrait
-des `SGET` sur `riverly-data-lake/data/safran-fairy/` ; tester
-`get_bucket_logging` avec les clés du projet, ce qui demande l'accord de Lou ;
-faire passer les liens par une redirection comptée, ce qui change les `href`
-publiés et ajoute un serveur dont tout dépend. Quelle que soit la piste, une
-requête n'est pas un téléchargement : une lecture à distance fait une requête
-par plage d'octets, et les noms changent chaque jour. Compter les `.nc` par
-variable, par client et par jour.
+      applique sept points, décrits dans `dev/decisions.md`, et
+      `main.py --ui` s'arrête si un document est rejeté. Éprouvé sur le
+      catalogue publié, accepté, et sur sept défauts fabriqués, tous attrapés,
+      dont les deux qui étaient réellement passés en ligne.
 
 ## Journal
 
