@@ -1,4 +1,4 @@
-.PHONY: help install install-dev install-prod install-service uninstall-service update \
+.PHONY: help install install-dev tests install-prod install-service uninstall-service update \
         run-all run-as-service run-setup \
         run-process run-download run-decompress run-split run-convert run-build \
         run-check run-upload run-ui run-clean \
@@ -40,6 +40,10 @@ install: ## Installe le projet : virtualenv et dépendances
 
 install-dev: install ## Ajoute les outils de développement, tests et pyflakes
 	$(PIP) install -e ".[validation,dev]"
+
+tests: ## Lance les tests, puis la recherche de noms non définis
+	$(PYTHON_VENV) -m pytest -q
+	$(PYTHON_VENV) -m pyflakes *.py safran_fairy/*.py tests/*.py
 
 install-prod: ## Configure l'environnement de production
 	@echo "$(GREEN)Configuration de SAFRAN Fairy pour la prod...$(NC)"

@@ -74,7 +74,10 @@ S3_DATA_PREFIX = config["S3_DATA_PREFIX"].strip("/")
 S3_REGION = config["S3_REGION"]
 
 if MODE == "dev":
+    # Reload the package on each run when main.py is run from IPython. Outside
+    # IPython, get_ipython() returns None and the AttributeError is ignored.
     try:
+        from IPython import get_ipython
         get_ipython().run_line_magic("load_ext", "autoreload")
         get_ipython().run_line_magic("autoreload", "2")
         print("🔧 Mode développement activé")

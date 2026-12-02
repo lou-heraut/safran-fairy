@@ -41,7 +41,10 @@ Un contrôle bloquant avant toute publication, sur les NetCDF (`check.py`) comme
 sur le catalogue STAC (`check_catalog()`). Le dossier des sources tenu comme un
 miroir exact de l'amont, avec un arrêt si la forme du dépôt amont change.
 Un `pyproject.toml`, qui remplace `requirements.txt` et lit le numéro de
-version dans le code, `safran_fairy.__version__`.
+version dans le code, `safran_fairy.__version__`. Une suite de tests (`make
+tests`), qui reprend `verifier_reprise.py` et couvre en plus l'inventaire
+amont, l'assemblage, chaque défaut que le contrôle doit refuser, le catalogue
+et le garde-fou de publication.
 
 ### Corrigé
 

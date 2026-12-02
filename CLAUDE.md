@@ -82,12 +82,17 @@ Chaque ligne a sa raison, mesurée, dans [dev/decisions.md](dev/decisions.md).
 
 Deux imports manquants sont partis en production l'un après l'autre :
 `import main` n'exécute pas `main()`, et lancer le script avec une seule option
-ne couvre que le chemin de cette option. D'où, dans cet ordre :
+ne couvre que le chemin de cette option. D'où :
 
 ```bash
-python -m pyflakes *.py safran_fairy/*.py      # noms non définis, sauf get_ipython
-python verifier_reprise.py                     # reprise, chaîne entière, garde-fou
+make tests        # pytest, puis pyflakes pour les noms non définis
 ```
+
+Les tests marqués `integration` rejouent la chaîne sur trois années réelles
+(1958 à 1960) et le point d'entrée en entier, en deux minutes environ. Ils sont
+sautés quand ces sources ne sont pas dans `00_data-download` : un test sauté ne
+prouve rien. `pytest -m "not integration"` pour un essai rapide en cours de
+travail, jamais avant un commit qui touche au code.
 
 Quand le contenu produit peut changer, la chaîne sans publication sur une
 variable, puis le géoréférencement. Les cibles `make run-*` passent par

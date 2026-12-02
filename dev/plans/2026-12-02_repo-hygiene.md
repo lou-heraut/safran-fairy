@@ -44,9 +44,12 @@ construit à l'identique dans quatre fonctions.
 - [x] `pyproject.toml` à la place de `requirements.txt`, avec une version
       unique dans le code, que `CITATION.cff` reprendra à la première
       version. Dépendances de développement à part, `pytest` et `pyflakes`.
-- [ ] tests des fonctions pures **avant** de toucher au code, pour qu'ils
-      protègent la suite. `verifier_reprise.py` passe sous `pytest`, sauté
-      quand les sources réelles ne sont pas sur le disque.
+- [x] tests **avant** de toucher au code, pour qu'ils protègent la suite :
+      51 tests, `make tests`. `verifier_reprise.py` est passé sous `pytest`
+      (`tests/test_resume.py`, `tests/test_entry_point.py`) et retiré. Éprouvés
+      en cassant cinq points, chaque rupture prise : la fenêtre glissante qui
+      recouvre un fichier annuel, le contrôle des doublons, l'empreinte d'un
+      asset, le garde-fou de publication, l'option `--no_cll_mth`.
 - [ ] identifiants en anglais, repérés par le lexer et non par expression
       régulière, chaque fichier contrôlé par comparaison d'arbres syntaxiques :
       seul le nom doit changer. Les libellés de `summary()`, aujourd'hui des
@@ -55,6 +58,28 @@ construit à l'identique dans quatre fonctions.
       forme, docstrings et commentaires en anglais, les mêmes conventions
       d'affichage partout.
 - [ ] proposer la première version publiée, quand ce qui précède est fait.
+
+## Où reprendre
+
+L'étape suivante est le renommage des identifiants en anglais, puis
+l'uniformisation. Relevé en écrivant les tests, à traiter à ce moment :
+
+- `safran_fairy/__init__.py` exporte des fonctions qui portent le nom de leur
+  module (`check`, `build`, `convert`, `split`, `decompress`, `download`,
+  `process`) : `safran_fairy.check` désigne la fonction et masque le module,
+  d'où le passage par `importlib` dans `tests/test_catalog.py`. À trancher
+  avec Lou si on y touche, car `main.py` et le README s'en servent.
+- `convert.py`, ligne 155 : pandas annonce que `to_datetime` lira un jour
+  `20260801` comme une durée depuis 1970. Convertir la colonne en texte avant.
+- `--no_cll_mth` : le NCO 5.2.1 du poste de développement n'annote plus
+  `cell_methods`, même sans l'option. Seul le serveur, en 5.0.6, montre le
+  défaut. `tests/test_build.py` vérifie donc la constante `NCRCAT` elle-même.
+- `verifier_reprise.py` vérifiait aussi la reprise sur une ressource lue en
+  direct sur data.gouv.fr. Les tests le font sur une ressource fabriquée, pour
+  ne pas dépendre du réseau. La forme de l'API amont reste contrôlée chaque
+  nuit par `check_inventory()`.
+- Les tests lisent des messages affichés (« en double », « seul MODE=prod ») :
+  le renommage ne doit pas toucher aux chaînes, seulement aux noms.
 
 ## Ce qui ne se fait pas ici
 

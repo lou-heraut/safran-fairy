@@ -53,3 +53,6 @@ version = { attr = "safran_fairy.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: replays the chain on real source years, skipped when they are not on the disk",
+]
