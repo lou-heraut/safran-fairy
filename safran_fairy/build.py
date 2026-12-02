@@ -29,7 +29,7 @@ import netCDF4
 import pandas as pd
 import xarray as xr
 
-from .report import Chrono, banner, humain, line, phase, summary
+from .report import Timer, banner, human_size, line, phase, summary
 
 from .tools import build_filename
 
@@ -139,14 +139,14 @@ def _sweep(OUTPUT_DIR: Path) -> list[Path]:
 
     C'est rare, mais rien d'autre ne le fait, et le coût est trois globs.
     """
-    laisses = [p for motif in ("*_tail.nc", "*_QUOT_SIM2_tmp.nc", "*.ncrcat.tmp")
-               for p in OUTPUT_DIR.glob(motif)]
-    for p in laisses:
+    leftovers = [p for pattern in ("*_tail.nc", "*_QUOT_SIM2_tmp.nc", "*.ncrcat.tmp")
+                 for p in OUTPUT_DIR.glob(pattern)]
+    for p in leftovers:
         p.unlink(missing_ok=True)
-    if laisses:
-        line(f"{len(laisses)} reste(s) d'un assemblage interrompu retiré(s) : "
-             f"{', '.join(sorted(p.name for p in laisses))}")
-    return laisses
+    if leftovers:
+        line(f"{len(leftovers)} reste(s) d'un assemblage interrompu retiré(s) : "
+             f"{', '.join(sorted(p.name for p in leftovers))}")
+    return leftovers
 
 
 def _up_to_date(target: Path, inputs: list[Path]) -> bool:
@@ -160,8 +160,8 @@ def _up_to_date(target: Path, inputs: list[Path]) -> bool:
     """
     if not target.exists():
         return False
-    horodatage = target.stat().st_mtime
-    return all(p.stat().st_mtime <= horodatage for p in inputs)
+    mtime = target.stat().st_mtime
+    return all(p.stat().st_mtime <= mtime for p in inputs)
 
 
 def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
@@ -181,12 +181,12 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
 
     # The coverage is known before assembling anything: only the time axis of
     # the last yearly file and of the rolling window is read.
-    fin = last_year_day
+    end = last_year_day
     if entry["rolling"]:
-        fin = max(fin, _last_day(entry["rolling"]))
+        end = max(end, _last_day(entry["rolling"]))
     inputs = ordered + ([entry["rolling"]] if entry["rolling"] else [])
     target = OUTPUT_DIR / build_filename(
-        variable, f"{_first_day(ordered[0]):%Y%m%d}", f"{fin:%Y%m%d}")
+        variable, f"{_first_day(ordered[0]):%Y%m%d}", f"{end:%Y%m%d}")
     if not force and _up_to_date(target, inputs):
         line(f"{variable:12s} déjà à jour, {target.name}")
         return target
@@ -199,18 +199,18 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
             pieces.append(tail)
 
     tmp = OUTPUT_DIR / f"{variable}_QUOT_SIM2_tmp.nc"
-    with Chrono() as chrono:
+    with Timer() as timer:
         _run(NCRCAT + [str(p) for p in pieces] + [str(tmp)])
         if tail:
             tail.unlink(missing_ok=True)
         _stamp_provenance(tmp, sorted(years), tail)
-        date_debut, date_fin = _bounds(tmp)
-        output = OUTPUT_DIR / build_filename(variable, date_debut, date_fin)
+        first_day, last_day = _bounds(tmp)
+        output = OUTPUT_DIR / build_filename(variable, first_day, last_day)
         tmp.replace(output)
 
-    apport = " + glissant" if tail else ""
-    line(f"{variable:12s} {len(ordered):2d} année(s){apport:11s} "
-         f"{humain(output.stat().st_size):>8s}   {chrono}   {output.name}")
+    extra = " + glissant" if tail else ""
+    line(f"{variable:12s} {len(ordered):2d} année(s){extra:11s} "
+         f"{human_size(output.stat().st_size):>8s}   {timer}   {output.name}")
     return output
 
 
@@ -237,20 +237,20 @@ def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
 
     found = inventory(CONVERT_DIR)
     if variables:
-        inconnues = sorted(set(variables) - set(found))
-        if inconnues:
-            raise RuntimeError(f"absente(s) du cache : {', '.join(inconnues)}")
+        unknown = sorted(set(variables) - set(found))
+        if unknown:
+            raise RuntimeError(f"absente(s) du cache : {', '.join(unknown)}")
         found = {v: found[v] for v in variables}
 
     phase("ASSEMBLAGE", f"{len(found)} variable(s)")
 
     built = []
-    with Chrono() as total:
+    with Timer() as total:
         for variable in sorted(found):
             built.append(build_variable(variable, found[variable], OUTPUT_DIR,
                                         force=force))
 
     summary({"sorties": len(built),
-             "volume": humain(sum(f.stat().st_size for f in built)),
+             "volume": human_size(sum(f.stat().st_size for f in built)),
              "durée": str(total)})
     return built

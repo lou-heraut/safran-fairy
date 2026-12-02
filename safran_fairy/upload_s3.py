@@ -4,7 +4,7 @@ import os
 import json
 import time
 from pathlib import Path
-from .report import banner, humain, line, summary
+from .report import banner, human_size, line, summary
 import boto3
 import mimetypes
 
@@ -134,22 +134,22 @@ def to_upload(local_paths: list,
                       endpoint_url=S3_ENDPOINT,
                       region_name=S3_REGION)
 
-    distant = {}
+    remote_sizes = {}
     prefix = S3_PREFIX.strip("/") + "/" if S3_PREFIX else ""
     for page in s3.get_paginator('list_objects_v2').paginate(Bucket=S3_BUCKET,
                                                              Prefix=prefix):
         for obj in page.get('Contents', []):
-            distant[Path(obj['Key']).name] = obj['Size']
+            remote_sizes[Path(obj['Key']).name] = obj['Size']
 
-    a_envoyer, a_jour = [], []
+    to_send, unchanged = [], []
     for path in local_paths:
         path = Path(path)
-        taille = distant.get(path.name)
-        if taille is None or taille != path.stat().st_size:
-            a_envoyer.append(path)
+        size = remote_sizes.get(path.name)
+        if size is None or size != path.stat().st_size:
+            to_send.append(path)
         else:
-            a_jour.append(path)
-    return a_envoyer, a_jour
+            unchanged.append(path)
+    return to_send, unchanged
 
 
 def get_content_type(filename: str) -> str:
@@ -192,7 +192,7 @@ def upload_s3(local_paths: list,
             )
             elapsed = time.time() - start_time
             line(f"[{i+1}/{len(local_paths)}] {Path(s3_key).name:52s} "
-                 f"{humain(file_size * 1e6):>8s} à {file_size/elapsed:.1f} Mo/s")
+                 f"{human_size(file_size * 1e6):>8s} à {file_size/elapsed:.1f} Mo/s")
         except Exception as e:
             line(f"❌ {Path(s3_key).name} : {e}")
             not_uploaded.append(local_path)

@@ -14,7 +14,7 @@ import pandas as pd
 import xarray as xr
 from pyproj import CRS
 
-from .report import banner, humain, line, phase, summary
+from .report import banner, human_size, line, phase, summary
 
 
 # Storage layout of the produced NetCDF, in (time, y, x). The spatial tile is
@@ -64,9 +64,9 @@ def regular_axes(METADATA_GRID_FILE):
     grille, ce dont ncrcat a besoin pour les concaténer.
     """
     grid = read_grid(METADATA_GRID_FILE).reset_index()
-    pas = 8000
-    x = np.arange(grid["x"].min(), grid["x"].max() + pas, pas)
-    y = np.arange(grid["y"].min(), grid["y"].max() + pas, pas)
+    step = 8000
+    x = np.arange(grid["x"].min(), grid["x"].max() + step, step)
+    y = np.arange(grid["y"].min(), grid["y"].max() + step, step)
     return x, y
 
 
@@ -84,21 +84,21 @@ def add_lat_lon(ds, METADATA_GRID_FILE):
     fichier illisible comme raster. Vérifié sur les deux formes.
     """
     grid = read_grid(METADATA_GRID_FILE)
-    forme = (ds.sizes["y"], ds.sizes["x"])
-    lat = np.full(forme, np.nan)
-    lon = np.full(forme, np.nan)
+    shape = (ds.sizes["y"], ds.sizes["x"])
+    lat = np.full(shape, np.nan)
+    lon = np.full(shape, np.nan)
     index_y = {v: i for i, v in enumerate(ds.y.values)}
     index_x = {v: i for i, v in enumerate(ds.x.values)}
 
-    manquants = 0
-    for (y, x), ligne in grid.iterrows():
+    missing = 0
+    for (y, x), row in grid.iterrows():
         i, j = index_y.get(y), index_x.get(x)
         if i is None or j is None:
-            manquants += 1
+            missing += 1
             continue
-        lat[i, j], lon[i, j] = ligne["lat"], ligne["lon"]
-    if manquants:
-        print(f"   ⚠️  {manquants} point(s) de la grille hors du domaine du fichier")
+        lat[i, j], lon[i, j] = row["lat"], row["lon"]
+    if missing:
+        print(f"   ⚠️  {missing} point(s) de la grille hors du domaine du fichier")
 
     ds = ds.assign(
         latitude=(("y", "x"), lat, {"standard_name": "latitude",
@@ -110,7 +110,7 @@ def add_lat_lon(ds, METADATA_GRID_FILE):
     return ds
 
 
-def add_time_bounds(ds, bornes):
+def add_time_bounds(ds, bounds):
     """
     Ajoute les bornes de la fenêtre d'agrégation quotidienne.
 
@@ -125,10 +125,10 @@ def add_time_bounds(ds, bornes):
           dev/decisions.md.
         - Rien n'est ajouté pour une valeur instantanée ou une fenêtre inconnue.
     """
-    debut_h, fin_h = (int(v) for v in bornes.split(":"))
-    jours = pd.DatetimeIndex(ds.time.values)
-    bnds = np.stack([jours + timedelta(hours=debut_h),
-                     jours + timedelta(hours=fin_h)], axis=1)
+    start_hours, end_hours = (int(v) for v in bounds.split(":"))
+    days = pd.DatetimeIndex(ds.time.values)
+    bnds = np.stack([days + timedelta(hours=start_hours),
+                     days + timedelta(hours=end_hours)], axis=1)
     ds = ds.assign(time_bnds=(("time", "nv"), bnds))
     ds.time.attrs["bounds"] = "time_bnds"
     return ds
@@ -223,11 +223,11 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
         # "units" carries the udunits form, which CF requires: « °C » is not
         # parseable, « degC » is. The human readable form stays in long_name.
         ds[var].attrs['units'] = var_meta['unite_cf']
-        for source, cible in [('standard_name', 'standard_name'),
-                              ('cell_methods', 'cell_methods')]:
-            valeur = var_meta[source]
-            if pd.notna(valeur) and str(valeur).strip():
-                ds[var].attrs[cible] = str(valeur)
+        for source, target in [('standard_name', 'standard_name'),
+                               ('cell_methods', 'cell_methods')]:
+            value = var_meta[source]
+            if pd.notna(value) and str(value).strip():
+                ds[var].attrs[target] = str(value)
         if pd.notna(var_meta['precision']):
             ds[var].attrs['precision'] = var_meta['precision']
         if pd.notna(var_meta['periode_agregation']):
@@ -241,9 +241,9 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
         ds = ds.reindex(x=x, y=y)
         ds = add_lat_lon(ds, METADATA_GRID_FILE)
     if var in metadata_variables.index:
-        bornes = metadata_variables.loc[var]['bornes_h']
-        if pd.notna(bornes) and str(bornes).strip():
-            ds = add_time_bounds(ds, str(bornes).strip())
+        bounds = metadata_variables.loc[var]['bornes_h']
+        if pd.notna(bounds) and str(bounds).strip():
+            ds = add_time_bounds(ds, str(bounds).strip())
 
     output_file = CONVERT_DIR / file.with_suffix('.nc').name
     encoding = {
@@ -308,5 +308,5 @@ def convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
 
     if verbose:
         summary({"NetCDF": len(converted_files),
-                 "volume": humain(sum(f.stat().st_size for f in converted_files))})
+                 "volume": human_size(sum(f.stat().st_size for f in converted_files))})
     return converted_files

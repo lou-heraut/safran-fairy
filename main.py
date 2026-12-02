@@ -33,14 +33,14 @@ def load_config(config_file):
     with open(config_file) as f:
         config = json.load(f)
 
-    gabarit = Path("config.json.dist")
-    if gabarit.exists():
-        manquantes = sorted(set(json.loads(gabarit.read_text())) - set(config))
-        if manquantes:
+    template = Path("config.json.dist")
+    if template.exists():
+        missing = sorted(set(json.loads(template.read_text())) - set(config))
+        if missing:
             raise SystemExit(
-                f"\n❌ {config_file} est en retard sur {gabarit}.\n"
-                f"   Clé(s) manquante(s) : {', '.join(manquantes)}\n"
-                f"   Les reprendre depuis {gabarit} et relancer.\n")
+                f"\n❌ {config_file} est en retard sur {template}.\n"
+                f"   Clé(s) manquante(s) : {', '.join(missing)}\n"
+                f"   Les reprendre depuis {template} et relancer.\n")
     return config
 
 
@@ -106,17 +106,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--all", action="store_true",
                         help="exécute la chaîne complète")
 
-    etapes = parser.add_argument_group("étapes")
-    for nom, aide in [("download", "télécharge ce qui a changé en amont"),
-                      ("decompress", "décompresse les .csv.gz"),
-                      ("split", "découpe les CSV par variable"),
-                      ("convert", "convertit en NetCDF"),
-                      ("build", "assemble une chronique par variable"),
-                      ("check", "contrôle les fichiers de sortie"),
-                      ("upload", "publie sur le S3"),
-                      ("ui", "génère et publie le catalogue STAC"),
-                      ("clean", "supprime les versions périmées, en local et sur le S3")]:
-        etapes.add_argument(f"--{nom}", action="store_true", help=aide)
+    steps = parser.add_argument_group("étapes")
+    for name, help_text in [("download", "télécharge ce qui a changé en amont"),
+                            ("decompress", "décompresse les .csv.gz"),
+                            ("split", "découpe les CSV par variable"),
+                            ("convert", "convertit en NetCDF"),
+                            ("build", "assemble une chronique par variable"),
+                            ("check", "contrôle les fichiers de sortie"),
+                            ("upload", "publie sur le S3"),
+                            ("ui", "génère et publie le catalogue STAC"),
+                            ("clean", "supprime les versions périmées, en local et sur le S3")]:
+        steps.add_argument(f"--{name}", action="store_true", help=help_text)
 
     parser.add_argument("--variables", nargs="+", metavar="VAR",
                         help="ne traiter que ces variables, ex. --variables TINF_H")
@@ -125,17 +125,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    total = report.Chrono().__enter__()
+    total = report.Timer().__enter__()
 
-    etapes = ["download", "decompress", "split", "convert",
-              "build", "check", "upload", "ui"]
+    steps = ["download", "decompress", "split", "convert",
+             "build", "check", "upload", "ui"]
     # Purging is maintenance, not a step of the chain: --all does not imply it,
     # since the chain already purges what it supersedes as it goes.
-    if not args.setup and not any(getattr(args, e) for e in etapes):
+    if not args.setup and not any(getattr(args, e) for e in steps):
         args.all = True
     if args.all:
-        for etape in etapes:
-            setattr(args, etape, True)
+        for step in steps:
+            setattr(args, step, True)
 
     # Writing to the bucket is reserved to production. A workstation reads the
     # same bucket name from config.json, so a trial run there would otherwise
@@ -164,8 +164,8 @@ def main() -> None:
     if args.download:
         download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID)
 
-    enchaine = args.decompress and args.split and args.convert
-    if enchaine:
+    chained = args.decompress and args.split and args.convert
+    if chained:
         # Toutes les sources, jamais seulement celles qu'on vient de télécharger :
         # le cache peut être incomplet pour d'autres raisons, un run interrompu
         # ou un dossier vidé à la main, et rien ne le rattraperait. La règle de
@@ -200,16 +200,16 @@ def main() -> None:
             outputs = sorted(Path(OUTPUT_DIR).glob("*.nc"))
         # Compared against the bucket and not against what this run rebuilt: an
         # upload that failed yesterday must still be caught up today.
-        a_envoyer, a_jour = to_upload(local_paths=outputs,
-                                      S3_BUCKET=S3_BUCKET,
-                                      S3_PREFIX="data/" + S3_DATA_PREFIX,
-                                      **S3_CREDENTIALS)
-        report.phase("ENVOI", f"{len(a_envoyer)} à envoyer, "
-                              f"{len(a_jour)} déjà en ligne à l'identique")
-        if a_envoyer:
-            not_uploaded = upload_s3(local_paths=a_envoyer,
+        to_send, unchanged = to_upload(local_paths=outputs,
+                                       S3_BUCKET=S3_BUCKET,
+                                       S3_PREFIX="data/" + S3_DATA_PREFIX,
+                                       **S3_CREDENTIALS)
+        report.phase("ENVOI", f"{len(to_send)} à envoyer, "
+                              f"{len(unchanged)} déjà en ligne à l'identique")
+        if to_send:
+            not_uploaded = upload_s3(local_paths=to_send,
                                      S3_BUCKET=S3_BUCKET,
-                                     s3_paths=[Path(p).name for p in a_envoyer],
+                                     s3_paths=[Path(p).name for p in to_send],
                                      S3_PREFIX="data/" + S3_DATA_PREFIX,
                                      **S3_CREDENTIALS)
             if not_uploaded:
@@ -242,22 +242,22 @@ def main() -> None:
                          METADATA_GRID_FILE=METADATA_GRID_FILE):
             sys.exit(1)
 
-        prefixe = "stac-data"
+        prefix = "stac-data"
         s3_paths = [Path(p).relative_to(CATALOG_DIR) for p in stac_files]
         upload_s3(local_paths=stac_files, S3_BUCKET=S3_BUCKET,
-                  s3_paths=s3_paths, S3_PREFIX=prefixe, **S3_CREDENTIALS)
+                  s3_paths=s3_paths, S3_PREFIX=prefix, **S3_CREDENTIALS)
 
         # Le catalogue en ligne doit être exactement celui qu'on vient d'écrire :
         # l'ancienne arborescence par variable laisserait sinon des collections
         # et des items orphelins, que rien ne référencerait plus.
-        attendus = {f"{prefixe}/{p}" for p in s3_paths}
-        obsoletes = [k for k in list_s3_files(S3_BUCKET, S3_PREFIX=prefixe + "/",
-                                              **S3_CREDENTIALS)
-                     if k not in attendus]
-        if obsoletes:
+        expected = {f"{prefix}/{p}" for p in s3_paths}
+        stale = [k for k in list_s3_files(S3_BUCKET, S3_PREFIX=prefix + "/",
+                                          **S3_CREDENTIALS)
+                 if k not in expected]
+        if stale:
             report.phase("PURGE DU CATALOGUE",
-                         f"{len(obsoletes)} objet(s) obsolète(s) à retirer")
-            delete_s3_files(obsoletes, S3_BUCKET=S3_BUCKET, **S3_CREDENTIALS)
+                         f"{len(stale)} objet(s) obsolète(s) à retirer")
+            delete_s3_files(stale, S3_BUCKET=S3_BUCKET, **S3_CREDENTIALS)
 
     print()
     report.phase("TERMINÉ", f"en {total}")

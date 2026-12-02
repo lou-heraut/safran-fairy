@@ -15,7 +15,7 @@ from pathlib import Path
 
 import requests
 
-from .report import (Chrono, banner, humain, is_terminal, line,
+from .report import (Timer, banner, human_size, is_terminal, line,
                      phase, summary)
 
 from .sources import Resource, check_inventory, describe, list_resources
@@ -71,7 +71,7 @@ def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
     """
     path = local_path(resource, DOWNLOAD_DIR)
     partial = path.with_suffix(path.suffix + ".part")
-    anime = is_terminal()
+    animated = is_terminal()
 
     try:
         response = requests.get(resource.url, stream=True, timeout=60)
@@ -87,18 +87,18 @@ def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
                 written += len(chunk)
                 # Une progression animée n'a de sens que sur un terminal :
                 # dans un journal, le retour chariot empile au lieu d'effacer.
-                if expected and anime:
+                if expected and animated:
                     print(f"   {resource.filename} {written / expected * 100:5.1f} %",
                           end="\r", flush=True)
 
         if expected and written != expected:
             partial.unlink(missing_ok=True)
             line(f"❌ {resource.filename} incomplet, "
-                 f"{humain(written)} reçus sur {humain(expected)}")
+                 f"{human_size(written)} reçus sur {human_size(expected)}")
             return None
 
         partial.replace(path)
-        if anime:
+        if animated:
             print(" " * 60, end="\r")
 
         return {
@@ -126,19 +126,19 @@ def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
     N'est appelée qu'après le contrôle d'inventaire : si l'amont renvoyait une
     liste incomplète, on refuserait de continuer bien avant d'arriver ici.
     """
-    attendus = {r.filename for r in resources}
-    orphelins = [f for f in Path(DOWNLOAD_DIR).glob("*")
-                 if f.is_file() and f.name not in attendus]
-    if not orphelins:
+    expected = {r.filename for r in resources}
+    orphans = [f for f in Path(DOWNLOAD_DIR).glob("*")
+               if f.is_file() and f.name not in expected]
+    if not orphans:
         return []
 
-    poids = sum(f.stat().st_size for f in orphelins)
-    phase("NETTOYAGE", f"{len(orphelins)} fichier(s) que l'amont ne publie plus, "
-                       f"{humain(poids)}")
-    for f in orphelins:
+    total_size = sum(f.stat().st_size for f in orphans)
+    phase("NETTOYAGE", f"{len(orphans)} fichier(s) que l'amont ne publie plus, "
+                       f"{human_size(total_size)}")
+    for f in orphans:
         line(f"🗑️  {f.name}")
         f.unlink()
-    return orphelins
+    return orphans
 
 
 def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
@@ -174,8 +174,8 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
 
     anomalies = check_inventory(resources)
     if anomalies:
-        for anomalie in anomalies:
-            line(f"❌ {anomalie}")
+        for anomaly in anomalies:
+            line(f"❌ {anomaly}")
         raise RuntimeError("l'inventaire amont ne correspond plus au format attendu")
 
     remove_orphans(resources, DOWNLOAD_DIR)
@@ -185,28 +185,28 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
     volume = sum(r.size or 0 for r in to_download)
 
     phase("TÉLÉCHARGEMENT",
-          f"{len(to_download)} à prendre ({humain(volume)}), "
+          f"{len(to_download)} à prendre ({human_size(volume)}), "
           f"{len(resources) - len(to_download)} déjà à jour")
 
     if not to_download:
         return []
 
     downloaded, failed = [], []
-    with Chrono() as total:
+    with Timer() as total:
         for i, resource in enumerate(to_download, 1):
-            with Chrono() as chrono:
+            with Timer() as timer:
                 result = download_file(resource, DOWNLOAD_DIR)
             if result:
                 state[resource.id] = result
                 save_state(state, STATE_FILE)
                 downloaded.append(resource)
                 line(f"[{i}/{len(to_download)}] {resource.filename:32s} "
-                     f"{humain(result['size_bytes']):>8s}   {chrono}")
+                     f"{human_size(result['size_bytes']):>8s}   {timer}")
             else:
                 failed.append(resource)
 
     summary({"pris": len(downloaded), "échecs": len(failed),
-             "volume": humain(sum(r.size or 0 for r in downloaded)),
+             "volume": human_size(sum(r.size or 0 for r in downloaded)),
              "durée": str(total)})
 
     data = [r for r in downloaded if r.is_data]

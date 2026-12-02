@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .report import banner, humain, line, phase, summary
+from .report import banner, human_size, line, phase, summary
 
 
 ID_COLUMNS = ["LAMBX", "LAMBY", "DATE"]
@@ -49,10 +49,10 @@ def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
         wanted = available
     else:
         wanted = [v for v in variables if v in available]
-        manquantes = sorted(set(variables) - set(available))
-        if manquantes:
+        missing = sorted(set(variables) - set(available))
+        if missing:
             raise RuntimeError(f"{input_file.name} : variable(s) absente(s) "
-                               f"du CSV : {', '.join(manquantes)}")
+                               f"du CSV : {', '.join(missing)}")
 
     outputs = {var: SPLIT_DIR / f"{var}_{base_name}.parquet" for var in wanted}
     writers: dict[str, pq.ParquetWriter] = {}
@@ -101,13 +101,13 @@ def split(RAW_DIR, SPLIT_DIR, decompressed_files=None,
 
     splited_files: list[Path] = []
     for i, file in enumerate(decompressed_files, 1):
-        ecrits = split_file(file, SPLIT_DIR, variables=variables)
-        splited_files += ecrits
+        written = split_file(file, SPLIT_DIR, variables=variables)
+        splited_files += written
         if verbose:
             line(f"[{i}/{len(decompressed_files)}] {Path(file).name} → "
-                 f"{len(ecrits)} variable(s)")
+                 f"{len(written)} variable(s)")
 
     if verbose:
         summary({"Parquet": len(splited_files),
-                 "volume": humain(sum(f.stat().st_size for f in splited_files))})
+                 "volume": human_size(sum(f.stat().st_size for f in splited_files))})
     return splited_files

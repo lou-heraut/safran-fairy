@@ -8,15 +8,15 @@ import gzip
 import shutil
 from pathlib import Path
 
-from .report import banner, humain, line, phase, summary
+from .report import banner, human_size, line, phase, summary
 from .sources import is_data_filename
 
 
 def decompress_file(gz_file, RAW_DIR) -> Path:
     """Décompresse un .gz dans RAW_DIR et rend le chemin du CSV."""
     output_file = Path(RAW_DIR) / Path(gz_file).stem
-    with gzip.open(gz_file, "rb") as source, open(output_file, "wb") as cible:
-        shutil.copyfileobj(source, cible)
+    with gzip.open(gz_file, "rb") as source, open(output_file, "wb") as target:
+        shutil.copyfileobj(source, target)
     return output_file
 
 
@@ -51,9 +51,9 @@ def decompress(DOWNLOAD_DIR, RAW_DIR, downloaded_files=None,
         decompressed.append(output_file)
         if verbose:
             line(f"[{i}/{len(downloaded_files)}] {Path(file).name} → "
-                 f"{humain(output_file.stat().st_size)}")
+                 f"{human_size(output_file.stat().st_size)}")
 
     if verbose:
         summary({"fichiers": len(decompressed),
-                 "volume": humain(sum(f.stat().st_size for f in decompressed))})
+                 "volume": human_size(sum(f.stat().st_size for f in decompressed))})
     return decompressed

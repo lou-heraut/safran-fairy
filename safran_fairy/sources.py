@@ -141,13 +141,13 @@ def check_inventory(resources: list[Resource]) -> list[str]:
     if years[0] != FIRST_YEAR:
         problems.append(f"la première année est {years[0]} et non {FIRST_YEAR}")
 
-    manquantes = sorted(set(range(years[0], years[-1] + 1)) - set(years))
-    if manquantes:
-        problems.append(f"année(s) manquante(s) : {manquantes}")
+    missing = sorted(set(range(years[0], years[-1] + 1)) - set(years))
+    if missing:
+        problems.append(f"année(s) manquante(s) : {missing}")
 
-    doublons = sorted({y for y in years if years.count(y) > 1})
-    if doublons:
-        problems.append(f"année(s) en double : {doublons}")
+    duplicates = sorted({y for y in years if years.count(y) > 1})
+    if duplicates:
+        problems.append(f"année(s) en double : {duplicates}")
 
     if len(rolling) != 1:
         problems.append(f"{len(rolling)} fichier(s) glissant(s) au lieu d'un seul")

@@ -20,7 +20,7 @@ import pandas as pd
 
 from .convert import convert
 from .decompress import decompress
-from .report import Chrono, banner, humain, line, phase, summary
+from .report import Timer, banner, human_size, line, phase, summary
 from .split import split
 
 
@@ -39,10 +39,10 @@ def already_converted(source: Path, variables, CONVERT_DIR) -> bool:
     donc qui permet de ne jamais restreindre le traitement au dernier lot
     téléchargé : mesuré à 6 ms pour 70 sources sur 26 variables.
     """
-    annee = source.name[: -len(".csv.gz")].split("QUOT_SIM2_")[-1]
-    horodatage = source.stat().st_mtime
-    cibles = [Path(CONVERT_DIR) / f"{v}_QUOT_SIM2_{annee}.nc" for v in variables]
-    return all(c.exists() and c.stat().st_mtime >= horodatage for c in cibles)
+    year = source.name[: -len(".csv.gz")].split("QUOT_SIM2_")[-1]
+    mtime = source.stat().st_mtime
+    targets = [Path(CONVERT_DIR) / f"{v}_QUOT_SIM2_{year}.nc" for v in variables]
+    return all(c.exists() and c.stat().st_mtime >= mtime for c in targets)
 
 
 def process(sources, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
@@ -63,39 +63,39 @@ def process(sources, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
         - Le CSV et les Parquet ne sont supprimés qu'une fois la conversion
           réussie : un échec laisse de quoi regarder ce qui s'est passé.
     """
-    demandees = wanted_variables(METADATA_VARIABLES_FILE, variables)
+    requested = wanted_variables(METADATA_VARIABLES_FILE, variables)
     banner("traitement")
     phase("TRAITEMENT", f"{len(sources)} fichier(s) source, "
-                        f"{len(demandees)} variable(s)")
+                        f"{len(requested)} variable(s)")
 
-    traites, ignores, volume = [], 0, 0
-    with Chrono() as total:
+    processed, skipped, volume = [], 0, 0
+    with Timer() as total:
         for i, source in enumerate(sources, 1):
             source = Path(source)
-            rang = f"[{i}/{len(sources)}] {source.name:26s}"
+            position = f"[{i}/{len(sources)}] {source.name:26s}"
 
-            if not overwrite and already_converted(source, demandees, CONVERT_DIR):
-                ignores += 1
-                line(f"{rang} déjà converti, ignoré")
+            if not overwrite and already_converted(source, requested, CONVERT_DIR):
+                skipped += 1
+                line(f"{position} déjà converti, ignoré")
                 continue
 
-            with Chrono() as chrono:
+            with Timer() as timer:
                 csv_files = decompress(DOWNLOAD_DIR, RAW_DIR, [source],
                                        verbose=False)
-                brut = sum(Path(f).stat().st_size for f in csv_files)
+                raw_bytes = sum(Path(f).stat().st_size for f in csv_files)
                 parquet_files = split(RAW_DIR, SPLIT_DIR, csv_files,
                                       variables=variables, verbose=False)
                 netcdf = convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
                                  parquet_files,
                                  METADATA_GRID_FILE=METADATA_GRID_FILE,
                                  verbose=False)
-                for temporaire in list(csv_files) + list(parquet_files):
-                    Path(temporaire).unlink(missing_ok=True)
+                for intermediate in list(csv_files) + list(parquet_files):
+                    Path(intermediate).unlink(missing_ok=True)
 
-            volume += brut
-            traites.append(source)
-            line(f"{rang} {humain(brut):>9s} → {len(netcdf):2d} NetCDF   {chrono}")
+            volume += raw_bytes
+            processed.append(source)
+            line(f"{position} {human_size(raw_bytes):>9s} → {len(netcdf):2d} NetCDF   {timer}")
 
-    summary({"sources": len(sources), "traitées": len(traites), "ignorées": ignores,
-             "lu": humain(volume), "durée": str(total)})
-    return traites
+    summary({"sources": len(sources), "traitées": len(processed), "ignorées": skipped,
+             "lu": human_size(volume), "durée": str(total)})
+    return processed

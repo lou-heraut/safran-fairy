@@ -61,28 +61,28 @@ def summary(outcome: dict) -> None:
     print(f"{_stamp()}  → {', '.join(parts)}")
 
 
-def humain(octets: float) -> str:
-    for unite, seuil in (("Go", 1e9), ("Mo", 1e6), ("ko", 1e3)):
-        if octets >= seuil:
-            return f"{octets / seuil:.1f} {unite}"
-    return f"{octets:.0f} o"
+def human_size(n_bytes: float) -> str:
+    for unit, threshold in (("Go", 1e9), ("Mo", 1e6), ("ko", 1e3)):
+        if n_bytes >= threshold:
+            return f"{n_bytes / threshold:.1f} {unit}"
+    return f"{n_bytes:.0f} o"
 
 
-class Chrono:
+class Timer:
     """Mesure une durée et la rend lisible, pour dire ce qui a coûté du temps."""
 
     def __enter__(self):
-        self.debut = time.monotonic()
+        self.start = time.monotonic()
         return self
 
     def __exit__(self, *_):
-        self.duree = time.monotonic() - self.debut
+        self.elapsed = time.monotonic() - self.start
 
     def __str__(self) -> str:
-        duree = time.monotonic() - getattr(self, "debut", time.monotonic())
-        duree = getattr(self, "duree", duree)
-        if duree >= 3600:
-            return f"{int(duree // 3600)} h {int(duree % 3600 // 60):02d}"
-        if duree >= 60:
-            return f"{int(duree // 60)} min {int(duree % 60):02d}"
-        return f"{duree:.1f} s"
+        elapsed = time.monotonic() - getattr(self, "start", time.monotonic())
+        elapsed = getattr(self, "elapsed", elapsed)
+        if elapsed >= 3600:
+            return f"{int(elapsed // 3600)} h {int(elapsed % 3600 // 60):02d}"
+        if elapsed >= 60:
+            return f"{int(elapsed // 60)} min {int(elapsed % 60):02d}"
+        return f"{elapsed:.1f} s"

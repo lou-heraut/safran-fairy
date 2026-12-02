@@ -33,7 +33,7 @@ def published(variable: str) -> dict:
     name = f"{variable}_QUOT_SIM2_19580801-20261130.nc"
     return {"version": None, "filename": name, "url": f"{BASE}/data/{name}",
             "size": 100, "created": "2026-12-01T03:00:00Z",
-            "date_debut": "19580801", "date_fin": "20261130",
+            "first_day": "19580801", "last_day": "20261130",
             "checksum": "1220" + "0" * 64}
 
 
@@ -65,7 +65,7 @@ def catalogue(tmp_path, variables_file, grid_file, monkeypatch) -> dict:
 
 def run_check(catalogue, variables_file, grid_file):
     return check_catalog(list(catalogue.values()), variables_file, grid_file,
-                         verifier_assets=False)
+                         check_assets=False)
 
 
 def test_the_extent_covers_every_grid_point_corsica_included(grid_file):
@@ -120,6 +120,6 @@ def test_the_root_keeps_children_it_did_not_create():
     foreign = {"rel": "child", "href": f"{BASE}/stac-data/other/collection.json"}
     ours = {"rel": "child", "href": URLS["collection"]}
     root = build_root_catalog("bucket", URLS, "SIM2",
-                              existant={"links": [foreign, ours]})
+                              existing={"links": [foreign, ours]})
     children = [l["href"] for l in root["links"] if l["rel"] == "child"]
     assert children == [URLS["collection"], foreign["href"]]

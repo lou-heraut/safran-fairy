@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from safran_fairy.report import Chrono, humain, summary
+from safran_fairy.report import Timer, human_size, summary
 from safran_fairy.tools import build_filename, parse_filename
 
 
@@ -13,7 +13,7 @@ def test_a_built_name_reads_back():
     assert name == "TINF_H_QUOT_SIM2_19580801-20261130.nc"
     parsed = parse_filename(name)
     assert parsed["variable"] == "TINF_H"
-    assert (parsed["date_debut"], parsed["date_fin"]) == ("19580801", "20261130")
+    assert (parsed["first_day"], parsed["last_day"]) == ("19580801", "20261130")
 
 
 def test_foreign_names_are_not_outputs():
@@ -23,16 +23,16 @@ def test_foreign_names_are_not_outputs():
 
 
 def test_sizes_read_in_french_units():
-    assert humain(512) == "512 o"
-    assert humain(2_500) == "2.5 ko"
-    assert humain(8_400_000_000) == "8.4 Go"
+    assert human_size(512) == "512 o"
+    assert human_size(2_500) == "2.5 ko"
+    assert human_size(8_400_000_000) == "8.4 Go"
 
 
 def test_durations_read_at_the_scale_that_matters():
-    chrono = Chrono()
+    timer = Timer()
     for seconds, text in ((4.3, "4.3 s"), (95, "1 min 35"), (7_920, "2 h 12")):
-        chrono.duree = seconds
-        assert str(chrono) == text
+        timer.elapsed = seconds
+        assert str(timer) == text
 
 
 def test_a_summary_is_one_timestamped_line(capsys):

@@ -28,8 +28,8 @@ def _superseded(entries: list[dict]) -> list[dict]:
     """Among files of one variable, everything but the latest coverage."""
     if len(entries) <= 1:
         return []
-    newest = max(e["date_fin"] for e in entries)
-    return [e for e in entries if e["date_fin"] < newest]
+    newest = max(e["last_day"] for e in entries)
+    return [e for e in entries if e["last_day"] < newest]
 
 
 def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
@@ -56,7 +56,7 @@ def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
         parsed = parse_filename(path.name)
         if parsed:
             groups[(parsed["variable"], parsed["version"])].append(
-                {"path": path, "date_fin": int(parsed["date_fin"])})
+                {"path": path, "last_day": int(parsed["last_day"])})
 
     removed = []
     for _, entries in sorted(groups.items(), key=lambda kv: str(kv[0])):
@@ -103,7 +103,7 @@ def clean_s3(S3_BUCKET: str,
                 # "version" is None on the target naming, set on legacy files:
                 # both coexist on the bucket during the transition.
                 groups[(parsed["variable"], parsed["version"])].append(
-                    {"key": obj["Key"], "date_fin": int(parsed["date_fin"])})
+                    {"key": obj["Key"], "last_day": int(parsed["last_day"])})
 
     removed = []
     for key, entries in sorted(groups.items(), key=lambda kv: str(kv[0])):

@@ -73,16 +73,16 @@ def multihash_sha256(path: Path) -> str:
     """
     digest = hashlib.sha256()
     with open(path, "rb") as f:
-        for bloc in iter(lambda: f.read(1 << 20), b""):
-            digest.update(bloc)
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
     return "1220" + digest.hexdigest()
 
 
-def cube_dimensions(x, y, date_debut: str, date_fin: str) -> dict:
+def cube_dimensions(x, y, first_day: str, last_day: str) -> dict:
     """Forme et étendue du cube, pour qui n'a pas téléchargé le fichier."""
     return {
         "time": {"type": "temporal",
-                 "extent": [fmt_date(date_debut), fmt_date(date_fin)],
+                 "extent": [fmt_date(first_day), fmt_date(last_day)],
                  "step": "P1D"},
         "y": {"type": "spatial", "axis": "y", "unit": "m",
               "extent": [float(y[0]), float(y[-1])], "step": STEP,
@@ -108,37 +108,37 @@ def bbox_wgs84(x, y, step: int = STEP) -> list[float]:
     Le contour est densifié parce que la projection conique courbe les bords :
     les quatre coins seuls placent le nord 0,24 degré trop bas.
     """
-    demi = step / 2
-    x0, x1 = float(min(x)) - demi, float(max(x)) + demi
-    y0, y1 = float(min(y)) - demi, float(max(y)) + demi
+    half = step / 2
+    x0, x1 = float(min(x)) - half, float(max(x)) + half
+    y0, y1 = float(min(y)) - half, float(max(y)) + half
 
     n = 400
-    bord = ([(x0 + (x1 - x0) * i / (n - 1), bas) for i in range(n)
-             for bas in (y0, y1)]
-            + [(cote, y0 + (y1 - y0) * i / (n - 1)) for i in range(n)
-               for cote in (x0, x1)])
+    outline = ([(x0 + (x1 - x0) * i / (n - 1), y_edge) for i in range(n)
+                for y_edge in (y0, y1)]
+               + [(x_edge, y0 + (y1 - y0) * i / (n - 1)) for i in range(n)
+                  for x_edge in (x0, x1)])
     lon, lat = Transformer.from_crs(EPSG, 4326, always_xy=True).transform(
-        [p[0] for p in bord], [p[1] for p in bord])
+        [p[0] for p in outline], [p[1] for p in outline])
     return [min(lon), min(lat), max(lon), max(lat)]
 
 
-def build_item(variable, fichier, meta, x, y, collection_id, urls) -> dict:
+def build_item(variable, remote, meta, x, y, collection_id, urls) -> dict:
     """Un item, décrivant un fichier NetCDF publié."""
-    item_id = (f"{variable}_SIM2_{fichier['version']}" if fichier["version"]
+    item_id = (f"{variable}_SIM2_{remote['version']}" if remote["version"]
                else f"{variable}_SIM2")
     bbox = bbox_wgs84(x, y)
     description = safe_str(meta.get("description")) or variable
-    maintenant = f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    updated = f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
 
     asset = {
-        "href": fichier["url"],
+        "href": remote["url"],
         "type": "application/netcdf",
-        "title": fichier["filename"],
+        "title": remote["filename"],
         "roles": ["data"],
-        "file:size": fichier["size"],
+        "file:size": remote["size"],
     }
-    if fichier.get("checksum"):
-        asset["file:checksum"] = fichier["checksum"]
+    if remote.get("checksum"):
+        asset["file:checksum"] = remote["checksum"]
 
     return {
         "type": "Feature",
@@ -152,10 +152,10 @@ def build_item(variable, fichier, meta, x, y, collection_id, urls) -> dict:
         "bbox": bbox,
         "properties": {
             "datetime": None,
-            "start_datetime": fmt_date(fichier["date_debut"]),
-            "end_datetime": fmt_date(fichier["date_fin"]),
-            "created": fichier["created"],
-            "updated": maintenant,
+            "start_datetime": fmt_date(remote["first_day"]),
+            "end_datetime": fmt_date(remote["last_day"]),
+            "created": remote["created"],
+            "updated": updated,
             "title": f"SIM2 {variable} : {description}",
             "description": description,
             "license": "other",
@@ -163,7 +163,7 @@ def build_item(variable, fichier, meta, x, y, collection_id, urls) -> dict:
             "sci:doi": DOI,
             "sci:citation": CITATION,
             "processing:software": {"safran-fairy": "en développement"},
-            "processing:datetime": fichier["created"],
+            "processing:datetime": remote["created"],
             "processing:lineage": (
                 "Transposition sans altération des CSV quotidiens SIM2 publiés "
                 "par Météo-France sur data.gouv.fr : un NetCDF par variable, "
@@ -172,8 +172,8 @@ def build_item(variable, fichier, meta, x, y, collection_id, urls) -> dict:
             "proj:shape": [len(y), len(x)],
             "proj:bbox": [float(x[0]) - STEP / 2, float(y[0]) - STEP / 2,
                           float(x[-1]) + STEP / 2, float(y[-1]) + STEP / 2],
-            "cube:dimensions": cube_dimensions(x, y, fichier["date_debut"],
-                                               fichier["date_fin"]),
+            "cube:dimensions": cube_dimensions(x, y, remote["first_day"],
+                                               remote["last_day"]),
             "cube:variables": {
                 variable: {"dimensions": ["time", "y", "x"], "type": "data",
                            "description": description,
@@ -193,7 +193,7 @@ def build_item(variable, fichier, meta, x, y, collection_id, urls) -> dict:
     }
 
 
-def build_collection(items, variables_meta, collection_id, urls, temporel,
+def build_collection(items, variables_meta, collection_id, urls, interval,
                      bbox) -> dict:
     """La collection, qui résume ce que ses items contiennent."""
     return {
@@ -213,7 +213,7 @@ def build_collection(items, variables_meta, collection_id, urls, temporel,
         "license": "other",
         "extent": {
             "spatial": {"bbox": [bbox]},
-            "temporal": {"interval": [list(temporel)]},
+            "temporal": {"interval": [list(interval)]},
         },
         "keywords": ["SAFRAN", "SIM2", "ISBA", "MODCOU", "réanalyse",
                      "hydrométéorologie", "France", "Météo-France"],
@@ -242,7 +242,7 @@ def build_collection(items, variables_meta, collection_id, urls, temporel,
     }
 
 
-def build_root_catalog(catalog_id, urls, titre_collection, existant=None) -> dict:
+def build_root_catalog(catalog_id, urls, collection_title, existing=None) -> dict:
     """
     Le catalogue racine du bucket, point d'entrée de tout le reste.
 
@@ -250,7 +250,7 @@ def build_root_catalog(catalog_id, urls, titre_collection, existant=None) -> dic
     le bucket n'héberge aujourd'hui que ce jeu, mais s'il en accueillait un
     autre, le regénérer d'ici ne doit pas l'effacer.
     """
-    autres = [l for l in (existant or {}).get("links", [])
+    others = [l for l in (existing or {}).get("links", [])
               if l.get("rel") == "child" and l.get("href") != urls["collection"]]
     return {
         "type": "Catalog",
@@ -264,8 +264,8 @@ def build_root_catalog(catalog_id, urls, titre_collection, existant=None) -> dic
             {"rel": "root", "href": urls["catalog"], "type": "application/json"},
             {"rel": "self", "href": urls["catalog"], "type": "application/json"},
             {"rel": "child", "href": urls["collection"],
-             "type": "application/json", "title": titre_collection},
-            *autres,
+             "type": "application/json", "title": collection_title},
+            *others,
         ],
     }
 
@@ -320,32 +320,32 @@ def generate_stac_catalog(CATALOG_DIR,
 
     # Le plus récent par (variable, version) : les deux nommages coexistent
     # tant que les fichiers hérités n'ont pas été retirés du bucket.
-    retenus = {}
+    newest = {}
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=S3_BUCKET,
                                                              Prefix=S3_PREFIX):
         for obj in page.get("Contents", []):
-            nom = Path(obj["Key"]).name
-            parsed = parse_filename(nom)
+            name = Path(obj["Key"]).name
+            parsed = parse_filename(name)
             if not parsed:
                 continue
-            cle = (parsed["variable"], parsed["version"])
-            if cle in retenus and retenus[cle]["date_fin"] >= parsed["date_fin"]:
+            key = (parsed["variable"], parsed["version"])
+            if key in newest and newest[key]["last_day"] >= parsed["last_day"]:
                 continue
-            retenus[cle] = {**parsed, "filename": nom,
-                            "url": f"{base_url}/{obj['Key']}",
-                            "size": obj["Size"],
-                            "created": f"{obj['LastModified']:%Y-%m-%dT%H:%M:%SZ}"}
+            newest[key] = {**parsed, "filename": name,
+                           "url": f"{base_url}/{obj['Key']}",
+                           "size": obj["Size"],
+                           "created": f"{obj['LastModified']:%Y-%m-%dT%H:%M:%SZ}"}
 
-    if not retenus:
+    if not newest:
         line("⚠️  aucun fichier reconnu sur le bucket")
         return []
 
     # Empreinte calculée sur la copie locale, quand elle correspond à l'octet près.
     if OUTPUT_DIR:
-        for fichier in retenus.values():
-            local = Path(OUTPUT_DIR) / fichier["filename"]
-            if local.exists() and local.stat().st_size == fichier["size"]:
-                fichier["checksum"] = multihash_sha256(local)
+        for remote in newest.values():
+            local = Path(OUTPUT_DIR) / remote["filename"]
+            if local.exists() and local.stat().st_size == remote["size"]:
+                remote["checksum"] = multihash_sha256(local)
 
     var_meta = {}
     if METADATA_VARIABLES_FILE and Path(METADATA_VARIABLES_FILE).exists():
@@ -357,17 +357,17 @@ def generate_stac_catalog(CATALOG_DIR,
     # None sur le nommage cible, et sorted() sur les couples bruts compare alors
     # None à « historical » dès que la même variable est présente sous les deux
     # formes, ce qui est le cas tant que le bucket n'a pas été purgé.
-    ordre = sorted(retenus.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
-    items = [build_item(variable, fichier, var_meta.get(variable, {}),
+    ordered = sorted(newest.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
+    items = [build_item(variable, remote, var_meta.get(variable, {}),
                         x, y, collection_id, urls)
-             for (variable, _), fichier in ordre]
-    temporel = (min(i["properties"]["start_datetime"] for i in items),
+             for (variable, _), remote in ordered]
+    interval = (min(i["properties"]["start_datetime"] for i in items),
                 max(i["properties"]["end_datetime"] for i in items))
-    collection = build_collection(items, var_meta, collection_id, urls, temporel,
+    collection = build_collection(items, var_meta, collection_id, urls, interval,
                                   bbox_wgs84(x, y))
 
-    racine = build_root_catalog(S3_BUCKET, urls, collection["title"],
-                                read_root_catalog(s3, S3_BUCKET))
+    root = build_root_catalog(S3_BUCKET, urls, collection["title"],
+                              read_root_catalog(s3, S3_BUCKET))
 
     # L'arborescence locale reproduit celle du bucket, de sorte que la
     # publication soit une recopie et que ce qui traîne se repère au même
@@ -375,16 +375,16 @@ def generate_stac_catalog(CATALOG_DIR,
     catalog_dir = Path(CATALOG_DIR)
     items_dir = catalog_dir / dataset / "items"
     items_dir.mkdir(parents=True, exist_ok=True)
-    for ancien in catalog_dir.rglob("*.json"):
-        ancien.unlink()
+    for old in catalog_dir.rglob("*.json"):
+        old.unlink()
 
-    ecrits = []
-    for objet, chemin in ([(racine, catalog_dir / "catalog.json"),
-                           (collection, catalog_dir / dataset / "collection.json")]
-                          + [(i, items_dir / f"{i['id']}.json") for i in items]):
-        chemin.write_text(json.dumps(objet, ensure_ascii=False, indent=2))
-        ecrits.append(chemin)
+    written = []
+    for document, path in ([(root, catalog_dir / "catalog.json"),
+                            (collection, catalog_dir / dataset / "collection.json")]
+                           + [(i, items_dir / f"{i['id']}.json") for i in items]):
+        path.write_text(json.dumps(document, ensure_ascii=False, indent=2))
+        written.append(path)
 
-    avec_empreinte = sum(1 for f in retenus.values() if f.get("checksum"))
-    summary({"version": STAC_VERSION, "items": len(items), "empreintes": avec_empreinte})
-    return ecrits
+    with_checksum = sum(1 for f in newest.values() if f.get("checksum"))
+    summary({"version": STAC_VERSION, "items": len(items), "empreintes": with_checksum})
+    return written

@@ -69,8 +69,8 @@ def _check_time(ds: xr.Dataset, parsed: dict) -> list[str]:
                         f"et non le {FIRST_DAY.date()}")
 
     # The file name announces a coverage: it must be the real one.
-    for label, announced, real in [("début", parsed["date_debut"], time[0]),
-                                   ("fin", parsed["date_fin"], time[-1])]:
+    for label, announced, real in [("début", parsed["first_day"], time[0]),
+                                   ("fin", parsed["last_day"], time[-1])]:
         if announced != f"{real:%Y%m%d}":
             problems.append(f"{label} annoncé {announced} dans le nom "
                             f"mais {real:%Y%m%d} dans le fichier")
@@ -148,19 +148,19 @@ def _check_variable(ds: xr.Dataset, variable: str) -> list[str]:
     # « time: sum time: mean » déclare deux traitements pour la même dimension,
     # donc n'en déclare aucun. NCO 5.0.6 écrivait cela tout seul en concaténant,
     # sur 18 des 26 variables, celles dont l'étiquette n'était pas « time: mean ».
-    methodes = re.findall(r"(\w+)\s*:", data.attrs.get("cell_methods", ""))
-    repetees = sorted({nom for nom in methodes if methodes.count(nom) > 1})
-    if repetees:
+    methods = re.findall(r"(\w+)\s*:", data.attrs.get("cell_methods", ""))
+    repeated = sorted({name for name in methods if methods.count(name) > 1})
+    if repeated:
         problems.append(f"« cell_methods » déclare plusieurs méthodes pour "
-                        f"{', '.join(repetees)} : {data.attrs['cell_methods']!r}")
+                        f"{', '.join(repeated)} : {data.attrs['cell_methods']!r}")
 
     # La même annotation en posait une sur la coordonnée temporelle, où CF n'en
     # attend pas : cell_methods décrit une variable, jamais son axe.
-    portantes = [nom for nom in ("time", "x", "y")
-                 if nom in ds.variables and "cell_methods" in ds[nom].attrs]
-    if portantes:
+    annotated = [name for name in ("time", "x", "y")
+                 if name in ds.variables and "cell_methods" in ds[name].attrs]
+    if annotated:
         problems.append(f"« cell_methods » posé sur la ou les coordonnées "
-                        f"{', '.join(portantes)}, où CF n'en attend pas")
+                        f"{', '.join(annotated)}, où CF n'en attend pas")
 
     if "crs" not in ds.variables:
         problems.append("variable « crs » absente, le géoréférencement est perdu")
@@ -271,25 +271,25 @@ def _stac_schema(path: Path) -> tuple[list[str], list[str]]:
         return [], []
 
     try:
-        validateur = StacValidate(str(path))
-        if validateur.run():
+        validator = StacValidate(str(path))
+        if validator.run():
             return [], []
-        messages = validateur.message
+        messages = validator.message
     except Exception as error:
         return [], [f"schéma non vérifié : {type(error).__name__} {error}"]
 
-    problems, reserves = [], []
+    problems, unverified = [], []
     for message in messages:
         detail_message = message.get("error_message") or message.get("error_type", "?")
         if message.get("error_type") == "JSONSchemaValidationError":
             problems.append(f"invalide pour le schéma STAC : {detail_message}")
         else:
-            reserves.append(f"schéma non vérifié : {detail_message}")
-    return problems, reserves
+            unverified.append(f"schéma non vérifié : {detail_message}")
+    return problems, unverified
 
 
-def _check_item(doc: dict, attendues: set, enveloppe: tuple,
-                verifier_assets: bool) -> tuple[list[str], list[str]]:
+def _check_item(doc: dict, expected: set, grid_extent: tuple,
+                check_assets: bool) -> tuple[list[str], list[str]]:
     """
     Un item : sa variable, son emprise, et le fichier qu'il désigne.
 
@@ -297,10 +297,10 @@ def _check_item(doc: dict, attendues: set, enveloppe: tuple,
         tuple[list[str], list[str]]: ce qui interdit de publier, puis ce qui
             mérite d'être dit sans l'interdire.
     """
-    problems, avertissements = [], []
+    problems, warnings = [], []
 
     variable = doc.get("id", "").removesuffix("_SIM2")
-    if attendues and variable not in attendues:
+    if expected and variable not in expected:
         problems.append(f"variable « {variable} » absente du fichier de "
                         f"métadonnées : rien ne doit publier ce qui n'est pas "
                         f"déclaré")
@@ -313,77 +313,77 @@ def _check_item(doc: dict, attendues: set, enveloppe: tuple,
     if not bbox or len(bbox) != 4:
         problems.append("sans emprise exploitable")
     else:
-        ouest, sud, est, nord = enveloppe
-        if not (bbox[0] <= ouest and bbox[1] <= sud
-                and bbox[2] >= est and bbox[3] >= nord):
+        west, south, east, north = grid_extent
+        if not (bbox[0] <= west and bbox[1] <= south
+                and bbox[2] >= east and bbox[3] >= north):
             problems.append(
                 f"emprise [{bbox[0]:.3f}, {bbox[1]:.3f}, {bbox[2]:.3f}, "
                 f"{bbox[3]:.3f}] ne couvre pas la grille de référence "
-                f"[{ouest:.3f}, {sud:.3f}, {est:.3f}, {nord:.3f}]")
+                f"[{west:.3f}, {south:.3f}, {east:.3f}, {north:.3f}]")
 
-    debut = doc.get("properties", {}).get("start_datetime")
-    fin = doc.get("properties", {}).get("end_datetime")
-    if not debut or not fin:
+    start = doc.get("properties", {}).get("start_datetime")
+    end = doc.get("properties", {}).get("end_datetime")
+    if not start or not end:
         problems.append("sans bornes temporelles")
-    elif debut > fin:
-        problems.append(f"bornes temporelles inversées, {debut} après {fin}")
+    elif start > end:
+        problems.append(f"bornes temporelles inversées, {start} après {end}")
 
     assets = doc.get("assets") or {}
     if not assets:
         problems.append("sans asset, l'item ne mène à aucun fichier")
-    for nom, asset in assets.items():
+    for name, asset in assets.items():
         # L'empreinte est calculée sur la copie locale du fichier, donc elle
         # est toujours là quand le catalogue est fabriqué sur la machine qui
         # publie. Qu'elle manque signale que ce n'est pas le cas, ou que la
         # copie locale ne correspond plus à ce qui est en ligne : dans les deux
         # cas quelque chose d'anormal, et rien ne doit partir.
         if "file:checksum" not in asset:
-            problems.append(f"asset « {nom} » sans empreinte")
-        if not verifier_assets:
+            problems.append(f"asset « {name} » sans empreinte")
+        if not check_assets:
             continue
         # Une panne de réseau ne dit rien du fichier : elle empêche seulement
         # de le vérifier. La confondre avec un défaut ferait échouer un run de
         # nuit sur un incident passager, alors que les données, elles, sont
         # déjà en ligne.
         try:
-            reponse = requests.head(asset["href"], timeout=30)
+            response = requests.head(asset["href"], timeout=30)
         except requests.RequestException as error:
-            avertissements.append(f"asset « {nom} » non vérifié : "
-                                  f"{type(error).__name__}")
+            warnings.append(f"asset « {name} » non vérifié : "
+                            f"{type(error).__name__}")
             continue
-        if reponse.status_code != 200:
-            problems.append(f"asset « {nom} » : HTTP {reponse.status_code} "
+        if response.status_code != 200:
+            problems.append(f"asset « {name} » : HTTP {response.status_code} "
                             f"sur {asset['href']}")
-        elif int(reponse.headers.get("content-length", 0)) != asset.get("file:size"):
-            problems.append(f"asset « {nom} » annoncé à {asset.get('file:size')} "
-                            f"octets pour {reponse.headers.get('content-length')} "
+        elif int(response.headers.get("content-length", 0)) != asset.get("file:size"):
+            problems.append(f"asset « {name} » annoncé à {asset.get('file:size')} "
+                            f"octets pour {response.headers.get('content-length')} "
                             f"en ligne")
-    return problems, avertissements
+    return problems, warnings
 
 
-def _check_collection(doc: dict, attendues: set) -> list[str]:
+def _check_collection(doc: dict, expected: set) -> list[str]:
     """Une collection : sa licence, et qu'il ne manque aucune variable."""
     problems = []
 
-    items = [lien for lien in doc.get("links", []) if lien.get("rel") == "item"]
-    if attendues and len(items) != len(attendues):
-        problems.append(f"{len(items)} item(s) pour {len(attendues)} variable(s) "
+    items = [link for link in doc.get("links", []) if link.get("rel") == "item"]
+    if expected and len(items) != len(expected):
+        problems.append(f"{len(items)} item(s) pour {len(expected)} variable(s) "
                         f"attendue(s)")
 
     # Les données ne sont pas sous la licence du code : le confondre serait une
     # affirmation fausse sur des données qui ne nous appartiennent pas.
-    licences = [lien for lien in doc.get("links", []) if lien.get("rel") == "license"]
-    if not licences:
+    licenses = [link for link in doc.get("links", []) if link.get("rel") == "license"]
+    if not licenses:
         problems.append("sans lien « license »")
-    elif any("gpl" in (lien.get("href", "") + lien.get("title", "")).lower()
-             for lien in licences):
+    elif any("gpl" in (link.get("href", "") + link.get("title", "")).lower()
+             for link in licenses):
         problems.append("déclare une licence GPL, or les données SIM2 sont sous "
                         "Licence Ouverte 2.0")
     return problems
 
 
 def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
-                  METADATA_GRID_FILE=None, verifier_assets: bool = True) -> list[Path]:
+                  METADATA_GRID_FILE=None, check_assets: bool = True) -> list[Path]:
     """
     Contrôle les documents STAC avant leur publication.
 
@@ -404,16 +404,16 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
     stac_files = [Path(p) for p in stac_files]
     phase("CONTRÔLE DU CATALOGUE", f"{len(stac_files)} document(s)")
 
-    attendues = set()
+    expected = set()
     if METADATA_VARIABLES_FILE and Path(METADATA_VARIABLES_FILE).exists():
-        attendues = set(pd.read_csv(METADATA_VARIABLES_FILE)["variable"])
-    enveloppe = None
+        expected = set(pd.read_csv(METADATA_VARIABLES_FILE)["variable"])
+    grid_extent = None
     if METADATA_GRID_FILE and Path(METADATA_GRID_FILE).exists():
         grid = read_grid(METADATA_GRID_FILE)
-        enveloppe = (grid["lon"].min(), grid["lat"].min(),
-                     grid["lon"].max(), grid["lat"].max())
+        grid_extent = (grid["lon"].min(), grid["lat"].min(),
+                       grid["lon"].max(), grid["lat"].max())
 
-    failed, signales = [], 0
+    failed, flagged = [], 0
     for path in stac_files:
         try:
             doc = json.loads(path.read_text())
@@ -423,17 +423,17 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
             detail(f"- illisible : {error}")
             continue
 
-        problems, avertissements = _stac_schema(path)
+        problems, warnings = _stac_schema(path)
         if doc.get("type") == "Feature":
-            trouves, reserves = _check_item(
-                doc, attendues, enveloppe or (0, 0, 0, 0),
-                verifier_assets and enveloppe is not None)
-            problems += trouves
-            avertissements += reserves
+            item_problems, unverified = _check_item(
+                doc, expected, grid_extent or (0, 0, 0, 0),
+                check_assets and grid_extent is not None)
+            problems += item_problems
+            warnings += unverified
         elif doc.get("type") == "Collection":
-            problems += _check_collection(doc, attendues)
+            problems += _check_collection(doc, expected)
         elif doc.get("type") == "Catalog":
-            if not any(lien.get("rel") == "child" for lien in doc.get("links", [])):
+            if not any(link.get("rel") == "child" for link in doc.get("links", [])):
                 problems.append("catalogue racine sans aucun enfant")
 
         if problems:
@@ -441,14 +441,14 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
             line(f"❌ {path.name}")
             for problem in problems:
                 detail(f"- {problem}")
-        elif avertissements:
-            signales += 1
+        elif warnings:
+            flagged += 1
             line(f"⚠️  {path.name}")
-            for avertissement in avertissements:
-                detail(f"- {avertissement}")
+            for warning in warnings:
+                detail(f"- {warning}")
 
     summary({"sains": len(stac_files) - len(failed), "rejetés": len(failed),
-             "avec réserve": signales})
+             "avec réserve": flagged})
     if failed:
         line("⚠️  le catalogue ne doit pas être publié dans cet état")
     return failed
