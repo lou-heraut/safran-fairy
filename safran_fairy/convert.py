@@ -158,7 +158,9 @@ def convert_file(parquet_file, convert_dir, variables_file, grid_file) -> Path:
     data = data.rename(columns={"LAMBX": "L2_X", "LAMBY": "L2_Y", "DATE": "time"})
     data["L2_X"] = data["L2_X"] * 100
     data["L2_Y"] = data["L2_Y"] * 100
-    data["time"] = pd.to_datetime(data["time"], format="%Y%m%d")
+    # Read as text: pandas announces that it will take the integer 19580801 for
+    # an offset from 1970, format or not.
+    data["time"] = pd.to_datetime(data["time"].astype(str), format="%Y%m%d")
 
     ds = (data.set_index(["time", "L2_Y", "L2_X"])
               .to_xarray()
