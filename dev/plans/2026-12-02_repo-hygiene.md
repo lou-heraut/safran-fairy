@@ -1,6 +1,6 @@
 # Remise en forme du dépôt
 
-État : en cours, ouvert le 2 décembre 2026.
+État : terminé le 2 décembre 2026, ouvert le même jour.
 
 Mettre le dépôt aux conventions de la famille `get-data`, telles que les
 applique déjà `get-data-hydroportail-debit-instantane`, et uniformiser un code
@@ -26,6 +26,21 @@ construit à l'identique dans quatre fonctions.
 - **L'ETP FAO Hargreaves** sort du dépôt, abandonnée pour ce service.
 - **Publier est réservé au serveur**, par `MODE=prod`. Il n'y aura pas de
   bucket de développement : la chaîne se vérifie en local jusqu'au contrôle.
+- **L'ordre des paramètres** : les dossiers d'abord, dans l'ordre de la chaîne
+  (lu, puis écrit), puis la liste des fichiers à traiter, `None` valant tous
+  ceux du dossier, puis les options, nommées. Les fichiers de référence
+  (`variables_file`, `grid_file`) sont obligatoires là où leur absence
+  sautait un contrôle ou produisait un fichier impossible à géoréférencer.
+- **Le client S3** est fait une fois par `main.py`, seulement si une étape
+  écrit sur le bucket, et passé à chaque fonction. `upload_s3.py` devient
+  `bucket.py`. Un préfixe y est toujours un dossier.
+- **Les fonctions qui portent le nom de leur module** (`check`, `build`…)
+  restent : c'est l'usage le plus courant d'un paquet, et le seul endroit où
+  cela gêne est un test qui doit remplacer une fonction interne de
+  `check.py`, ce que `importlib` règle en une ligne.
+- **Ce qui change pour l'exploitant** : `--setup` s'arrête en erreur si le
+  bucket refuse un réglage, au lieu de l'afficher et de finir sans erreur ; un
+  envoi du catalogue qui échoue fait échouer le run, comme celui des données.
 
 ## Étapes
 
@@ -50,36 +65,49 @@ construit à l'identique dans quatre fonctions.
       en cassant cinq points, chaque rupture prise : la fenêtre glissante qui
       recouvre un fichier annuel, le contrôle des doublons, l'empreinte d'un
       asset, le garde-fou de publication, l'option `--no_cll_mth`.
-- [ ] identifiants en anglais, repérés par le lexer et non par expression
-      régulière, chaque fichier contrôlé par comparaison d'arbres syntaxiques :
-      seul le nom doit changer. Les libellés de `summary()`, aujourd'hui des
-      noms d'arguments sans accents, deviennent des chaînes.
-- [ ] uniformiser le code : un seul client S3, des signatures de la même
-      forme, docstrings et commentaires en anglais, les mêmes conventions
-      d'affichage partout.
-- [ ] proposer la première version publiée, quand ce qui précède est fait.
+- [x] étiquettes des bilans en chaînes, `summary({"rejetés": 0})`, ce qui leur
+      rend leurs accents (`82afabf`).
+- [x] identifiants en anglais (`9e63732`) : une centaine de noms, repérés par
+      le découpeur lexical de Python et non par expression régulière. Pour
+      chaque fichier, l'arbre syntaxique d'avant, une fois la table de
+      renommage appliquée, est identique à celui d'après ; un second contrôle
+      vérifie qu'aucune fonction ne voit deux noms se confondre. Les clés
+      `date_debut` et `date_fin` de `parse_filename()` deviennent `first_day`
+      et `last_day`.
+- [x] docstrings et commentaires en anglais (`0250d3f`), mise en forme
+      (`dbb44e7`), tous deux prouvés par l'identité des arbres syntaxiques.
+- [x] un test qui refuse la syntaxe de f-string propre à Python 3.12
+      (`32e7917`), après qu'un script de mise en forme l'eut produite dans dix
+      fichiers sans qu'aucun outil du poste ne le voie.
+- [x] un seul client S3, là où huit fonctions le construisaient chacune, et
+      non quatre comme relevé plus haut ; des signatures de la même forme ; des
+      tests du côté bucket contre un faux client en mémoire (`422d0d0`),
+      éprouvés en cassant trois points. Rien de ce qui est publié ne change :
+      la chaîne rejouée sur 1958 à 1960 pour les 26 variables, avec le code
+      d'avant et celui d'après, catalogue, envoi et purge compris contre un
+      bucket simulé, donne 78 fichiers annuels et 26 sorties identiques octet
+      pour octet, à l'horodatage de `history` près et à la somme de contrôle
+      HDF5 du bloc qui le contient.
+- [x] la date des sources lue comme texte par pandas, qui annonçait la lire
+      un jour comme une durée depuis 1970 (`0d4d7a5`).
+- [x] la première version proposée : sa publication passe dans
+      [ROADMAP.md](../../ROADMAP.md), avec ce qu'il reste à trancher d'ici là.
 
 ## Où reprendre
 
-L'étape suivante est le renommage des identifiants en anglais, puis
-l'uniformisation. Relevé en écrivant les tests, à traiter à ce moment :
+Le chantier est terminé, sauf la publication de la version, qui est dans
+[ROADMAP.md](../../ROADMAP.md). Restent vrais :
 
-- `safran_fairy/__init__.py` exporte des fonctions qui portent le nom de leur
-  module (`check`, `build`, `convert`, `split`, `decompress`, `download`,
-  `process`) : `safran_fairy.check` désigne la fonction et masque le module,
-  d'où le passage par `importlib` dans `tests/test_catalog.py`. À trancher
-  avec Lou si on y touche, car `main.py` et le README s'en servent.
-- `convert.py`, ligne 155 : pandas annonce que `to_datetime` lira un jour
-  `20260801` comme une durée depuis 1970. Convertir la colonne en texte avant.
 - `--no_cll_mth` : le NCO 5.2.1 du poste de développement n'annote plus
   `cell_methods`, même sans l'option. Seul le serveur, en 5.0.6, montre le
   défaut. `tests/test_build.py` vérifie donc la constante `NCRCAT` elle-même.
-- `verifier_reprise.py` vérifiait aussi la reprise sur une ressource lue en
-  direct sur data.gouv.fr. Les tests le font sur une ressource fabriquée, pour
-  ne pas dépendre du réseau. La forme de l'API amont reste contrôlée chaque
-  nuit par `check_inventory()`.
+- La forme de l'API amont n'est pas testée sur le réseau, mais contrôlée
+  chaque nuit par `check_inventory()`.
 - Les tests lisent des messages affichés (« en double », « seul MODE=prod ») :
-  le renommage ne doit pas toucher aux chaînes, seulement aux noms.
+  les reformuler demande de reprendre les tests.
+- Les colonnes du fichier de variables (`unite_cf`, `bornes_h`,
+  `periode_agregation`) restent en français : ce sont des données, versionnées
+  sous un nom daté que `config.json` désigne sur le serveur.
 
 ## Ce qui ne se fait pas ici
 

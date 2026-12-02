@@ -35,6 +35,17 @@ unités au format udunits.
 sur le bucket (`--setup`, `--upload`, `--ui`, `--clean`, et l'exécution sans
 option qui les implique) quand `.env` ne porte pas `MODE=prod`.
 
+**`--setup` s'arrête en erreur** si le bucket refuse un réglage, au lieu de
+l'afficher et de finir comme si tout allait bien. **Un envoi du catalogue qui
+échoue fait échouer le run**, comme le faisait déjà celui des données.
+
+**Le code est en anglais et de forme uniforme** : identifiants, docstrings et
+commentaires, un seul client S3 au lieu de huit, des signatures de même forme.
+Les messages restent en français, et les bilans des journaux retrouvent leurs
+accents. Rien de ce qui est publié ne change : la chaîne rejouée sur 1958 à
+1960 pour les 26 variables, avec le code d'avant et celui d'après, donne des
+fichiers identiques à l'horodatage de `history` près.
+
 ### Ajouté
 
 Un contrôle bloquant avant toute publication, sur les NetCDF (`check.py`) comme
@@ -44,14 +55,20 @@ Un `pyproject.toml`, qui remplace `requirements.txt` et lit le numéro de
 version dans le code, `safran_fairy.__version__`. Une suite de tests (`make
 tests`), qui reprend `verifier_reprise.py` et couvre en plus l'inventaire
 amont, l'assemblage, chaque défaut que le contrôle doit refuser, le catalogue
-et le garde-fou de publication.
+et le garde-fou de publication. Des tests du côté bucket, contre un faux
+client : la décision d'envoi, la purge des versions périmées, la génération du
+catalogue. Un test qui refuse la syntaxe de f-string que seul Python 3.12 lit,
+puisque `pyproject.toml` accepte 3.10.
 
 ### Corrigé
 
 Les items du catalogue STAC, tous invalides avant septembre 2026. L'emprise du
 catalogue, qui laissait dehors la Corse et l'est du domaine. L'étiquette
 `cell_methods` que NCO 5.0.6 ajoutait à tort en assemblant. Le `time_bnds` que
-l'`ETP` portait sans fenêtre documentée.
+l'`ETP` portait sans fenêtre documentée. Les listes du bucket, qui prennent
+désormais le préfixe pour un dossier : `data/safran-fairy` ramassait aussi un
+éventuel `data/safran-fairy-test/`, que la purge et le catalogue auraient
+traité comme le sien.
 
 ### Retiré
 

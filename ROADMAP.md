@@ -9,10 +9,24 @@ de la réparation de septembre dans
 
 Ce fichier ne garde que l'avenir : ce qui est fait en sort.
 
-## En cours : la remise en forme du dépôt
+## Publier la première version
 
-Documentation, langue du code, tests, version. Les étapes et leur avancement
-sont dans [dev/plans/2026-12-02_repo-hygiene.md](dev/plans/2026-12-02_repo-hygiene.md).
+La remise en forme du dépôt est terminée, son déroulé est dans
+[dev/plans/2026-12-02_repo-hygiene.md](dev/plans/2026-12-02_repo-hygiene.md).
+La section « Non publié » du [CHANGELOG](CHANGELOG.md) forme un ensemble
+utilisable : le service tel qu'il tourne depuis septembre, et son code remis en
+forme. Le numéro prévu est 1.0.0.
+
+Publier, c'est fixer le numéro dans `safran_fairy/__init__.py` et
+`CITATION.cff`, dater la section du CHANGELOG, poser le tag `v1.0.0`, puis
+mettre le serveur à jour avec les deux gestes que décrit le CHANGELOG et suivre
+le run de nuit suivant. Deux points à trancher d'ici là :
+
+- le catalogue annonce `"processing:software": {"safran-fairy": "en
+  développement"}` : il pourrait porter le numéro de version, lu dans le code ;
+- la version de Python du serveur, à vérifier (`python3 --version`). NCO 5.0.6
+  laisse penser à une distribution livrée avec Python 3.10, que
+  `pyproject.toml` accepte et que `tests/test_syntax.py` protège.
 
 ## Renommer le dépôt, le paquet et le point d'entrée
 
