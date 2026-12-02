@@ -255,6 +255,30 @@ présentation. À rouvrir seulement si un utilisateur en exprime le besoin.
 chez les voisins, mais fait disparaître `safran_fairy` du code alors que
 `safran-fairy` reste dans les URL publiques. Sans urgence.
 
+**Compter les téléchargements.** Ouverte le 2 décembre, rien n'est tranché. Ni
+le catalogue ni son interface de navigation ne voient un téléchargement : les
+assets pointent directement sur le S3 (`catalog.py`, `"href": fichier["url"]`),
+et le fichier va du stockage au client. Le stockage répond
+`Server: StorageGRID/11.9.0.15`, constaté le 2 décembre.
+
+D'après la documentation NetApp, lue par les extraits d'un moteur de recherche
+parce que ses pages refusent la lecture automatique : chaque lecture réussie
+produit un message d'audit `SGET`, qui porte le bucket et la clé d'accès, vide
+pour un accès anonyme. Les notifications de bucket ne couvrent que la création,
+la suppression et la restauration, aucune lecture. Ces journaux d'audit sont
+sans doute du côté des administrateurs de MESO@LR, à confirmer avec eux. Non
+vérifié : si StorageGRID offre au propriétaire d'un bucket un journal d'accès
+à la manière d'AWS (`PutBucketLogging`).
+
+Trois pistes, de la plus légère à la plus lourde : demander à MESO@LR un extrait
+des `SGET` sur `riverly-data-lake/data/safran-fairy/` ; tester
+`get_bucket_logging` avec les clés du projet, ce qui demande l'accord de Lou ;
+faire passer les liens par une redirection comptée, ce qui change les `href`
+publiés et ajoute un serveur dont tout dépend. Quelle que soit la piste, une
+requête n'est pas un téléchargement : une lecture à distance fait une requête
+par plage d'octets, et les noms changent chaque jour. Compter les `.nc` par
+variable, par client et par jour.
+
 ## Journal
 
 **2026-09-11, une étiquette que personne n'écrivait.** Le fichier `ETP` publié
