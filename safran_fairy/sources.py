@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 
@@ -62,6 +63,12 @@ def is_data_filename(name: str) -> bool:
     return _classify(name)[0] in ("year", "rolling")
 
 
+def data_sources(download_dir) -> list[Path]:
+    """The data sources present in the local mirror, sorted by name."""
+    return sorted(f for f in Path(download_dir).glob("*.csv.gz")
+                  if is_data_filename(f.name))
+
+
 def _filename_of(resource: dict) -> str:
     """The name the file takes on disk, read from its URL and not its title."""
     return resource.get("url", "").split("/")[-1].split("?")[0]
@@ -85,19 +92,19 @@ def to_resource(raw: dict) -> Resource:
     )
 
 
-def list_resources(METEO_BASE_URL: str, METEO_DATASET_ID: str) -> list[Resource]:
+def list_resources(base_url: str, dataset_id: str) -> list[Resource]:
     """
     Query the data.gouv.fr API and return the resources of the dataset, sorted.
 
     Args:
-        METEO_BASE_URL (str):   root of the data.gouv.fr API.
-        METEO_DATASET_ID (str): identifier of the dataset.
+        base_url (str):   root of the data.gouv.fr API.
+        dataset_id (str): identifier of the dataset.
 
     Returns:
         list[Resource]: every resource, documents included. Use "kind" to keep
                         the data files only.
     """
-    response = requests.get(METEO_BASE_URL + METEO_DATASET_ID + "/")
+    response = requests.get(base_url + dataset_id + "/")
     response.raise_for_status()
     return [to_resource(raw) for raw in response.json().get("resources", [])]
 

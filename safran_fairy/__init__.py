@@ -18,9 +18,8 @@ Typical use:
 # tests/test_version.py checks.
 __version__ = "1.0.0.dev0"
 
-from .sources import (Resource, check_inventory, data_resources, describe,
-                      is_data_filename,
-                      list_resources)
+from .sources import (Resource, check_inventory, data_resources, data_sources,
+                      describe, is_data_filename, list_resources)
 from .download import download, remove_orphans
 from .decompress import decompress
 from .split import split
@@ -30,19 +29,20 @@ from .build import build, inventory
 from .check import check, check_catalog, check_file
 from .clean import clean_local, clean_s3
 from .tools import build_filename, parse_filename
-from .upload_s3 import (apply_s3_bucket_cors, apply_s3_bucket_policy,
-                        delete_s3_files, list_s3_files, to_upload, upload_s3)
-from .catalog import generate_stac_catalog
+from .bucket import (apply_s3_bucket_cors, apply_s3_bucket_policy,
+                     delete_s3_files, list_s3_files, s3_client, s3_objects,
+                     to_upload, upload_s3)
+from .catalog import STAC_PREFIX, generate_stac_catalog
 
 __all__ = [
     "__version__",
-    "Resource", "list_resources", "data_resources", "describe",
+    "Resource", "list_resources", "data_resources", "data_sources", "describe",
     "check_inventory", "is_data_filename",
-    "download", "remove_orphans", "decompress", "process", "already_converted", "split", "convert", "build", "check",
-    "check_file", "check_catalog", "inventory",
-    "clean_local", "clean_s3",
+    "download", "remove_orphans", "decompress", "process", "already_converted",
+    "split", "convert", "build", "inventory", "check", "check_file",
+    "check_catalog", "clean_local", "clean_s3",
     "parse_filename", "build_filename",
-    "apply_s3_bucket_policy", "apply_s3_bucket_cors", "list_s3_files",
-    "upload_s3", "delete_s3_files", "to_upload",
-    "generate_stac_catalog",
+    "s3_client", "s3_objects", "apply_s3_bucket_policy", "apply_s3_bucket_cors",
+    "list_s3_files", "to_upload", "upload_s3", "delete_s3_files",
+    "STAC_PREFIX", "generate_stac_catalog",
 ]

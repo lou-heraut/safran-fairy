@@ -32,9 +32,9 @@ def run_once(workspace: Path, variables_file: Path, grid_file: Path) -> dict:
     """One full pass, and what it really did."""
     sources = sorted((workspace / "dl").glob("*.csv.gz"))
     before = output_stamps(workspace / "out")
-    converted = process(sources, workspace / "dl", workspace / "raw",
-                        workspace / "split", workspace / "conv", variables_file,
-                        METADATA_GRID_FILE=grid_file, variables=[VARIABLE])
+    converted = process(workspace / "dl", workspace / "raw", workspace / "split",
+                        workspace / "conv", sources, variables_file=variables_file,
+                        grid_file=grid_file, variables=[VARIABLE])
     outputs = build(workspace / "conv", workspace / "out", variables=[VARIABLE])
     return {"converted": len(converted),
             "skipped": len(sources) - len(converted),

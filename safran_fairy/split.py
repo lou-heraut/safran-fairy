@@ -21,14 +21,14 @@ ID_COLUMNS = ["LAMBX", "LAMBY", "DATE"]
 CHUNK_SIZE = 500_000
 
 
-def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
+def split_file(csv_file, split_dir, *, variables: list[str] | None = None,
                chunk_size: int = CHUNK_SIZE) -> list[Path]:
     """
     Cut one CSV into one Parquet file per variable.
 
     Args:
-        input_file (str | Path):         expanded CSV to cut.
-        SPLIT_DIR (str | Path):          output folder, created if missing.
+        csv_file (str | Path):           expanded CSV to cut.
+        split_dir (str | Path):          output folder, created if missing.
         variables (list[str], optional): variables to extract. If None, all
                                          of them. Lightens a trial on one.
         chunk_size (int):                number of rows read at a time.
@@ -36,12 +36,12 @@ def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
     Returns:
         list[Path]: the Parquet files written.
     """
-    input_file = Path(input_file)
-    SPLIT_DIR = Path(SPLIT_DIR)
-    SPLIT_DIR.mkdir(parents=True, exist_ok=True)
-    base_name = input_file.stem
+    csv_file = Path(csv_file)
+    split_dir = Path(split_dir)
+    split_dir.mkdir(parents=True, exist_ok=True)
+    base_name = csv_file.stem
 
-    header = pd.read_csv(input_file, sep=";", nrows=0)
+    header = pd.read_csv(csv_file, sep=";", nrows=0)
     available = [c for c in header.columns if c not in ID_COLUMNS]
 
     if variables is None:
@@ -50,15 +50,15 @@ def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
         wanted = [v for v in variables if v in available]
         missing = sorted(set(variables) - set(available))
         if missing:
-            raise RuntimeError(f"{input_file.name} : variable(s) absente(s) "
+            raise RuntimeError(f"{csv_file.name} : variable(s) absente(s) "
                                f"du CSV : {', '.join(missing)}")
 
-    outputs = {var: SPLIT_DIR / f"{var}_{base_name}.parquet" for var in wanted}
+    outputs = {var: split_dir / f"{var}_{base_name}.parquet" for var in wanted}
     writers: dict[str, pq.ParquetWriter] = {}
 
     columns = ID_COLUMNS + wanted
     try:
-        for chunk in pd.read_csv(input_file, sep=";", usecols=columns,
+        for chunk in pd.read_csv(csv_file, sep=";", usecols=columns,
                                  chunksize=chunk_size):
             for var in wanted:
                 table = pa.Table.from_pandas(chunk[ID_COLUMNS + [var]],
@@ -74,40 +74,41 @@ def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
     return list(outputs.values())
 
 
-def split(RAW_DIR, SPLIT_DIR, decompressed_files=None,
-          variables: list[str] | None = None,
+def split(raw_dir, split_dir, files=None, *, variables: list[str] | None = None,
           verbose: bool = True) -> list[Path]:
     """
     Cut the raw CSV into Parquet files, one per variable and per source file.
 
     Args:
-        RAW_DIR (str | Path):            folder of the expanded CSV.
-        SPLIT_DIR (str | Path):          output folder, created if missing.
-        decompressed_files (list[Path], optional): CSV to cut. If None, every
-                                                   *.csv of RAW_DIR.
+        raw_dir (str | Path):            folder of the expanded CSV.
+        split_dir (str | Path):          output folder, created if missing.
+        files (list[Path], optional):    CSV to cut. If None, every *.csv of
+                                         raw_dir.
         variables (list[str], optional): variables to extract. If None, all
                                          of them.
+        verbose (bool):                  False when the caller reports by
+                                         itself, as the processing loop does.
 
     Returns:
         list[Path]: every Parquet file written, in a flat list.
     """
-    Path(SPLIT_DIR).mkdir(parents=True, exist_ok=True)
-    if decompressed_files is None:
-        decompressed_files = sorted(Path(RAW_DIR).glob("*.csv"))
+    Path(split_dir).mkdir(parents=True, exist_ok=True)
+    if files is None:
+        files = sorted(Path(raw_dir).glob("*.csv"))
 
     if verbose:
         banner("split")
-        phase("DÉCOUPAGE", f"{len(decompressed_files)} fichier(s) source")
+        phase("DÉCOUPAGE", f"{len(files)} fichier(s) source")
 
-    splited_files: list[Path] = []
-    for i, file in enumerate(decompressed_files, 1):
-        written = split_file(file, SPLIT_DIR, variables=variables)
-        splited_files += written
+    parquet_files: list[Path] = []
+    for i, file in enumerate(files, 1):
+        written = split_file(file, split_dir, variables=variables)
+        parquet_files += written
         if verbose:
-            line(f"[{i}/{len(decompressed_files)}] {Path(file).name} → "
+            line(f"[{i}/{len(files)}] {Path(file).name} → "
                  f"{len(written)} variable(s)")
 
     if verbose:
-        summary({"Parquet": len(splited_files),
-                 "volume": human_size(sum(f.stat().st_size for f in splited_files))})
-    return splited_files
+        summary({"Parquet": len(parquet_files),
+                 "volume": human_size(sum(f.stat().st_size for f in parquet_files))})
+    return parquet_files

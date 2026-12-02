@@ -9,48 +9,47 @@ import shutil
 from pathlib import Path
 
 from .report import banner, human_size, line, phase, summary
-from .sources import is_data_filename
+from .sources import data_sources
 
 
-def decompress_file(gz_file, RAW_DIR) -> Path:
-    """Expand one .gz into RAW_DIR and return the path of the CSV."""
-    output_file = Path(RAW_DIR) / Path(gz_file).stem
+def decompress_file(gz_file, raw_dir) -> Path:
+    """Expand one .gz into raw_dir and return the path of the CSV."""
+    output_file = Path(raw_dir) / Path(gz_file).stem
     with gzip.open(gz_file, "rb") as source, open(output_file, "wb") as target:
         shutil.copyfileobj(source, target)
     return output_file
 
 
-def decompress(DOWNLOAD_DIR, RAW_DIR, downloaded_files=None,
+def decompress(download_dir, raw_dir, files=None, *,
                verbose: bool = True) -> list[Path]:
     """
     Expand the .csv.gz into raw CSV.
 
     Args:
-        DOWNLOAD_DIR (str | Path): folder of the .csv.gz.
-        RAW_DIR (str | Path):      destination folder, created if missing.
-        downloaded_files (list[Path], optional): files to expand. If None,
-                                                 every recognised .csv.gz.
-        verbose (bool):            False when the caller reports by itself,
-                                   as the processing loop does.
+        download_dir (str | Path):    folder of the .csv.gz.
+        raw_dir (str | Path):         destination folder, created if missing.
+        files (list[Path], optional): files to expand. If None, every data
+                                      source of download_dir.
+        verbose (bool):               False when the caller reports by itself,
+                                      as the processing loop does.
 
     Returns:
         list[Path]: the CSV written.
     """
-    Path(RAW_DIR).mkdir(parents=True, exist_ok=True)
-    if downloaded_files is None:
-        downloaded_files = sorted(f for f in Path(DOWNLOAD_DIR).glob("*.csv.gz")
-                                  if is_data_filename(f.name))
+    Path(raw_dir).mkdir(parents=True, exist_ok=True)
+    if files is None:
+        files = data_sources(download_dir)
 
     if verbose:
         banner("decompress")
-        phase("DÉCOMPRESSION", f"{len(downloaded_files)} fichier(s)")
+        phase("DÉCOMPRESSION", f"{len(files)} fichier(s)")
 
     decompressed = []
-    for i, file in enumerate(downloaded_files, 1):
-        output_file = decompress_file(file, RAW_DIR)
+    for i, file in enumerate(files, 1):
+        output_file = decompress_file(file, raw_dir)
         decompressed.append(output_file)
         if verbose:
-            line(f"[{i}/{len(downloaded_files)}] {Path(file).name} → "
+            line(f"[{i}/{len(files)}] {Path(file).name} → "
                  f"{human_size(output_file.stat().st_size)}")
 
     if verbose:

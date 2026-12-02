@@ -196,14 +196,12 @@ def check_file(path) -> list[str]:
     return problems
 
 
-def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
+def check(files) -> list[Path]:
     """
     Structural check of the NetCDF files before publication.
 
     Args:
-        paths (list[Path], optional): files to check. If None, every *.nc of
-                                      OUTPUT_DIR.
-        OUTPUT_DIR (str | Path, optional): folder to walk if paths is None.
+        files (list[Path]): the files to check.
 
     Returns:
         list[Path]: the files that failed, empty if all are sound. The caller
@@ -211,16 +209,11 @@ def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
     """
     banner("check")
 
-    if paths is None:
-        if OUTPUT_DIR is None:
-            raise ValueError("check() attend soit paths, soit OUTPUT_DIR")
-        paths = sorted(Path(OUTPUT_DIR).glob("*.nc"))
-    paths = [Path(p) for p in paths]
-
-    phase("CONTRÔLE", f"{len(paths)} fichier(s)")
+    files = [Path(p) for p in files]
+    phase("CONTRÔLE", f"{len(files)} fichier(s)")
 
     failed = []
-    for i, path in enumerate(paths, 1):
+    for path in files:
         problems = check_file(path)
         if problems:
             failed.append(path)
@@ -230,7 +223,7 @@ def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
         else:
             line(f"✅ {path.name}")
 
-    summary({"sains": len(paths) - len(failed), "rejetés": len(failed)})
+    summary({"sains": len(files) - len(failed), "rejetés": len(failed)})
     if failed:
         line("⚠️  aucune publication ne doit avoir lieu")
 
@@ -300,7 +293,7 @@ def _check_item(doc: dict, expected: set, grid_extent: tuple,
     problems, warnings = [], []
 
     variable = doc.get("id", "").removesuffix("_SIM2")
-    if expected and variable not in expected:
+    if variable not in expected:
         problems.append(f"variable « {variable} » absente du fichier de "
                         f"métadonnées : rien ne doit publier ce qui n'est pas "
                         f"déclaré")
@@ -365,7 +358,7 @@ def _check_collection(doc: dict, expected: set) -> list[str]:
     problems = []
 
     items = [link for link in doc.get("links", []) if link.get("rel") == "item"]
-    if expected and len(items) != len(expected):
+    if len(items) != len(expected):
         problems.append(f"{len(items)} item(s) pour {len(expected)} variable(s) "
                         f"attendue(s)")
 
@@ -381,18 +374,21 @@ def _check_collection(doc: dict, expected: set) -> list[str]:
     return problems
 
 
-def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
-                  METADATA_GRID_FILE=None, check_assets: bool = True) -> list[Path]:
+def check_catalog(files, variables_file, grid_file, *,
+                  check_assets: bool = True) -> list[Path]:
     """
     Check the STAC documents before they are published.
 
+    Both reference files are required: when one was missing, its checks used to
+    be skipped without a word.
+
     Args:
-        stac_files (list[Path]): the files written by generate_stac_catalog.
-        METADATA_VARIABLES_FILE (str | Path, optional): to know which variables
-            must be described, and which have no business there.
-        METADATA_GRID_FILE (str | Path, optional): reference grid, to check
-            that the announced extent covers it.
-        check_assets (bool): query the bucket for each asset.
+        files (list[Path]):          the files written by generate_stac_catalog.
+        variables_file (str | Path): to know which variables must be described,
+                                     and which have no business there.
+        grid_file (str | Path):      reference grid, to check that the
+                                     announced extent covers it.
+        check_assets (bool):         query the bucket for each asset.
 
     Returns:
         list[Path]: the files that failed, empty if all are sound. The caller
@@ -400,20 +396,16 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
     """
     banner("check")
 
-    stac_files = [Path(p) for p in stac_files]
-    phase("CONTRÔLE DU CATALOGUE", f"{len(stac_files)} document(s)")
+    files = [Path(p) for p in files]
+    phase("CONTRÔLE DU CATALOGUE", f"{len(files)} document(s)")
 
-    expected = set()
-    if METADATA_VARIABLES_FILE and Path(METADATA_VARIABLES_FILE).exists():
-        expected = set(pd.read_csv(METADATA_VARIABLES_FILE)["variable"])
-    grid_extent = None
-    if METADATA_GRID_FILE and Path(METADATA_GRID_FILE).exists():
-        grid = read_grid(METADATA_GRID_FILE)
-        grid_extent = (grid["lon"].min(), grid["lat"].min(),
-                       grid["lon"].max(), grid["lat"].max())
+    expected = set(pd.read_csv(variables_file)["variable"])
+    grid = read_grid(grid_file)
+    grid_extent = (grid["lon"].min(), grid["lat"].min(),
+                   grid["lon"].max(), grid["lat"].max())
 
     failed, flagged = [], 0
-    for path in stac_files:
+    for path in files:
         try:
             doc = json.loads(path.read_text())
         except Exception as error:
@@ -424,9 +416,8 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
 
         problems, warnings = _stac_schema(path)
         if doc.get("type") == "Feature":
-            item_problems, unverified = _check_item(
-                doc, expected, grid_extent or (0, 0, 0, 0),
-                check_assets and grid_extent is not None)
+            item_problems, unverified = _check_item(doc, expected, grid_extent,
+                                                    check_assets)
             problems += item_problems
             warnings += unverified
         elif doc.get("type") == "Collection":
@@ -446,7 +437,7 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
             for warning in warnings:
                 detail(f"- {warning}")
 
-    summary({"sains": len(stac_files) - len(failed), "rejetés": len(failed),
+    summary({"sains": len(files) - len(failed), "rejetés": len(failed),
              "avec réserve": flagged})
     if failed:
         line("⚠️  le catalogue ne doit pas être publié dans cet état")

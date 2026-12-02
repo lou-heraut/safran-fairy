@@ -70,8 +70,10 @@ METEO_BASE_URL = config["METEO_BASE_URL"]
 METEO_DATASET_ID = config["METEO_DATASET_ID"]
 S3_ENDPOINT = config["S3_ENDPOINT"]
 S3_BUCKET = config["S3_BUCKET"]
-S3_DATA_PREFIX = config["S3_DATA_PREFIX"].strip("/")
 S3_REGION = config["S3_REGION"]
+# Folder of the published files on the bucket. The catalogue has its own,
+# STAC_PREFIX, beside it.
+DATA_PREFIX = "data/" + config["S3_DATA_PREFIX"].strip("/")
 
 if MODE == "dev":
     # Reload the package on each run when main.py is run from IPython. Outside
@@ -85,16 +87,12 @@ if MODE == "dev":
         pass
 
 from safran_fairy import report
-from safran_fairy import (apply_s3_bucket_cors, apply_s3_bucket_policy, build,
-                          check, check_catalog, clean_local, clean_s3, convert,
-                          decompress, delete_s3_files, download,
-                          generate_stac_catalog, is_data_filename,
-                          list_s3_files, process, split, to_upload, upload_s3)
-
-S3_CREDENTIALS = dict(S3_ACCESS_KEY=os.getenv("S3_ACCESS_KEY"),
-                      S3_SECRET_KEY=os.getenv("S3_SECRET_KEY"),
-                      S3_ENDPOINT=S3_ENDPOINT,
-                      S3_REGION=S3_REGION)
+from safran_fairy import (STAC_PREFIX, apply_s3_bucket_cors,
+                          apply_s3_bucket_policy, build, check, check_catalog,
+                          clean_local, clean_s3, convert, decompress,
+                          delete_s3_files, download, generate_stac_catalog,
+                          list_s3_files, process, s3_client, split, to_upload,
+                          upload_s3)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -152,9 +150,16 @@ def main() -> None:
     print_welcome(WELCOME_FILE)
     variables = args.variables
 
+    # A single client for the whole run, made only when a step writes to the
+    # bucket: no other step talks to it.
+    s3 = None
+    if writes:
+        s3 = s3_client(S3_ENDPOINT, S3_REGION, os.getenv("S3_ACCESS_KEY"),
+                       os.getenv("S3_SECRET_KEY"))
+
     if args.setup:
-        apply_s3_bucket_policy(S3_BUCKET=S3_BUCKET, **S3_CREDENTIALS)
-        apply_s3_bucket_cors(S3_BUCKET=S3_BUCKET, **S3_CREDENTIALS)
+        apply_s3_bucket_policy(s3, S3_BUCKET)
+        apply_s3_bucket_cors(s3, S3_BUCKET)
         return
 
     csv_files = None
@@ -162,28 +167,23 @@ def main() -> None:
     outputs = None
 
     if args.download:
-        download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID)
+        download(METEO_BASE_URL, METEO_DATASET_ID, DOWNLOAD_DIR, STATE_FILE)
 
-    chained = args.decompress and args.split and args.convert
-    if chained:
-        # Every source, never only the ones just downloaded: the cache can be
-        # incomplete for other reasons, an interrupted run or a folder emptied
-        # by hand, and nothing would catch up with it. The per file skip rule
-        # makes this walk almost free, a few stat() calls.
-        csv_files = sorted(f for f in Path(DOWNLOAD_DIR).glob("*.csv.gz")
-                           if is_data_filename(f.name))
-        process(csv_files, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
-                METADATA_VARIABLES_FILE, METADATA_GRID_FILE=METADATA_GRID_FILE,
-                variables=variables)
+    if args.decompress and args.split and args.convert:
+        # process() walks every source, never only the ones just downloaded.
+        process(DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
+                variables_file=METADATA_VARIABLES_FILE,
+                grid_file=METADATA_GRID_FILE, variables=variables)
     else:
         # Steps run one by one, for debugging.
         if args.decompress:
-            csv_files = decompress(DOWNLOAD_DIR, RAW_DIR, csv_files)
+            csv_files = decompress(DOWNLOAD_DIR, RAW_DIR)
         if args.split:
             parquet_files = split(RAW_DIR, SPLIT_DIR, csv_files, variables=variables)
         if args.convert:
-            convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE, parquet_files,
-                    METADATA_GRID_FILE=METADATA_GRID_FILE)
+            convert(SPLIT_DIR, CONVERT_DIR, parquet_files,
+                    variables_file=METADATA_VARIABLES_FILE,
+                    grid_file=METADATA_GRID_FILE)
 
     if args.build:
         outputs = build(CONVERT_DIR, OUTPUT_DIR, variables=variables)
@@ -191,73 +191,55 @@ def main() -> None:
 
     # Nothing goes online without this passing, whatever the invocation.
     if args.check or args.upload:
-        rejected = check(outputs, OUTPUT_DIR=None if outputs else OUTPUT_DIR)
-        if rejected:
+        if outputs is None:
+            outputs = sorted(Path(OUTPUT_DIR).glob("*.nc"))
+        if check(outputs):
             sys.exit(1)
 
     if args.upload:
-        if outputs is None:
-            outputs = sorted(Path(OUTPUT_DIR).glob("*.nc"))
         # Compared against the bucket and not against what this run rebuilt: an
         # upload that failed yesterday must still be caught up today.
-        to_send, unchanged = to_upload(local_paths=outputs,
-                                       S3_BUCKET=S3_BUCKET,
-                                       S3_PREFIX="data/" + S3_DATA_PREFIX,
-                                       **S3_CREDENTIALS)
+        to_send, unchanged = to_upload(s3, S3_BUCKET, DATA_PREFIX, outputs)
         report.phase("ENVOI", f"{len(to_send)} à envoyer, "
                               f"{len(unchanged)} déjà en ligne à l'identique")
-        if to_send:
-            not_uploaded = upload_s3(local_paths=to_send,
-                                     S3_BUCKET=S3_BUCKET,
-                                     s3_paths=[Path(p).name for p in to_send],
-                                     S3_PREFIX="data/" + S3_DATA_PREFIX,
-                                     **S3_CREDENTIALS)
-            if not_uploaded:
-                sys.exit(1)
+        if to_send and upload_s3(s3, S3_BUCKET, DATA_PREFIX, to_send):
+            sys.exit(1)
         # Purging runs even when nothing was sent: superseded versions may still
         # be online from an earlier run.
-        clean_s3(S3_BUCKET=S3_BUCKET, S3_PREFIX="data/" + S3_DATA_PREFIX,
-                 **S3_CREDENTIALS)
+        clean_s3(s3, S3_BUCKET, DATA_PREFIX)
 
     if args.clean:
         clean_local(OUTPUT_DIR)
-        clean_s3(S3_BUCKET=S3_BUCKET, S3_PREFIX="data/" + S3_DATA_PREFIX,
-                 **S3_CREDENTIALS)
+        clean_s3(s3, S3_BUCKET, DATA_PREFIX)
 
     if args.ui:
         stac_files = generate_stac_catalog(
-            CATALOG_DIR=CATALOG_DIR,
-            S3_BUCKET=S3_BUCKET,
-            S3_PREFIX="data/" + S3_DATA_PREFIX,
-            METADATA_VARIABLES_FILE=METADATA_VARIABLES_FILE,
-            METADATA_GRID_FILE=METADATA_GRID_FILE,
-            OUTPUT_DIR=OUTPUT_DIR,
-            **S3_CREDENTIALS)
+            s3, S3_BUCKET, DATA_PREFIX, catalog_dir=CATALOG_DIR,
+            output_dir=OUTPUT_DIR, variables_file=METADATA_VARIABLES_FILE,
+            grid_file=METADATA_GRID_FILE)
 
         # The catalogue does not go out unchecked either: for lack of this
         # check, invalid items stayed online for months, and a wrong extent
         # for a month.
-        if check_catalog(stac_files,
-                         METADATA_VARIABLES_FILE=METADATA_VARIABLES_FILE,
-                         METADATA_GRID_FILE=METADATA_GRID_FILE):
+        if check_catalog(stac_files, METADATA_VARIABLES_FILE, METADATA_GRID_FILE):
             sys.exit(1)
 
-        prefix = "stac-data"
-        s3_paths = [Path(p).relative_to(CATALOG_DIR) for p in stac_files]
-        upload_s3(local_paths=stac_files, S3_BUCKET=S3_BUCKET,
-                  s3_paths=s3_paths, S3_PREFIX=prefix, **S3_CREDENTIALS)
+        keys = [Path(p).relative_to(CATALOG_DIR) for p in stac_files]
+        failed = upload_s3(s3, S3_BUCKET, STAC_PREFIX, stac_files, keys)
 
         # The catalogue online must be exactly the one just written: otherwise
         # the former per variable tree would leave orphan collections and
         # items behind, referenced by nothing.
-        expected = {f"{prefix}/{p}" for p in s3_paths}
-        stale = [k for k in list_s3_files(S3_BUCKET, S3_PREFIX=prefix + "/",
-                                          **S3_CREDENTIALS)
+        expected = {f"{STAC_PREFIX}/{key}" for key in keys}
+        stale = [k for k in list_s3_files(s3, S3_BUCKET, STAC_PREFIX)
                  if k not in expected]
         if stale:
             report.phase("PURGE DU CATALOGUE",
                          f"{len(stale)} objet(s) obsolète(s) à retirer")
-            delete_s3_files(stale, S3_BUCKET=S3_BUCKET, **S3_CREDENTIALS)
+            delete_s3_files(s3, S3_BUCKET, stale)
+        # Like the data: a document that could not be sent fails the run.
+        if failed:
+            sys.exit(1)
 
     print()
     report.phase("TERMINÉ", f"en {total}")

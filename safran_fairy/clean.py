@@ -17,10 +17,8 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-import boto3
-
+from .bucket import s3_objects
 from .report import banner, line, phase, summary
-
 from .tools import parse_filename
 
 
@@ -32,12 +30,12 @@ def _superseded(entries: list[dict]) -> list[dict]:
     return [e for e in entries if e["last_day"] < newest]
 
 
-def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
+def clean_local(output_dir, keep: list[Path] | None = None) -> list[Path]:
     """
     Delete the superseded outputs of a folder, keeping one per variable.
 
     Args:
-        directory (str | Path):      folder to clean.
+        output_dir (str | Path):     folder to clean.
         keep (list[Path], optional): files never to delete, whatever their
                                      names. Typically the ones the run just
                                      produced.
@@ -45,14 +43,14 @@ def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
     Returns:
         list[Path]: the deleted files.
     """
-    directory = Path(directory)
+    output_dir = Path(output_dir)
     protected = {Path(p).resolve() for p in (keep or [])}
 
     # Grouped by (variable, version) and not by variable alone: during the
     # transition both namings coexist, and a legacy file must never be removed
     # because a file of the target naming happens to reach further.
     groups: dict[tuple, list[dict]] = defaultdict(list)
-    for path in directory.glob("*.nc"):
+    for path in output_dir.glob("*.nc"):
         parsed = parse_filename(path.name)
         if parsed:
             groups[(parsed["variable"], parsed["version"])].append(
@@ -68,16 +66,11 @@ def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
             removed.append(entry["path"])
 
     if removed:
-        summary({"supprimés": len(removed), "dossier": os.path.abspath(directory)})
+        summary({"supprimés": len(removed), "dossier": os.path.abspath(output_dir)})
     return removed
 
 
-def clean_s3(S3_BUCKET: str,
-             S3_PREFIX: str = "",
-             S3_ACCESS_KEY: str = None,
-             S3_SECRET_KEY: str = None,
-             S3_ENDPOINT: str = None,
-             S3_REGION: str = None) -> list[str]:
+def clean_s3(s3, bucket: str, prefix: str) -> list[str]:
     """
     Delete the superseded outputs from the bucket, keeping one per variable.
 
@@ -85,31 +78,22 @@ def clean_s3(S3_BUCKET: str,
         list[str]: the deleted keys.
     """
     banner("clean")
-
-    s3 = boto3.client("s3",
-                      aws_access_key_id=S3_ACCESS_KEY,
-                      aws_secret_access_key=S3_SECRET_KEY,
-                      endpoint_url=S3_ENDPOINT,
-                      region_name=S3_REGION)
-
-    phase("NETTOYAGE S3", f"{S3_BUCKET}/{S3_PREFIX}")
+    phase("NETTOYAGE S3", f"{bucket}/{prefix}")
 
     groups: dict[tuple, list[dict]] = defaultdict(list)
-    paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=S3_PREFIX):
-        for obj in page.get("Contents", []):
-            parsed = parse_filename(Path(obj["Key"]).name)
-            if parsed:
-                # "version" is None on the target naming, set on legacy files:
-                # both coexist on the bucket during the transition.
-                groups[(parsed["variable"], parsed["version"])].append(
-                    {"key": obj["Key"], "last_day": int(parsed["last_day"])})
+    for obj in s3_objects(s3, bucket, prefix):
+        parsed = parse_filename(Path(obj["Key"]).name)
+        if parsed:
+            # "version" is None on the target naming, set on legacy files:
+            # both coexist on the bucket during the transition.
+            groups[(parsed["variable"], parsed["version"])].append(
+                {"key": obj["Key"], "last_day": int(parsed["last_day"])})
 
     removed = []
-    for key, entries in sorted(groups.items(), key=lambda kv: str(kv[0])):
+    for _, entries in sorted(groups.items(), key=lambda kv: str(kv[0])):
         for entry in _superseded(entries):
             try:
-                s3.delete_object(Bucket=S3_BUCKET, Key=entry["key"])
+                s3.delete_object(Bucket=bucket, Key=entry["key"])
                 line(f"🗑️  {Path(entry['key']).name}")
                 removed.append(entry["key"])
             except Exception as error:

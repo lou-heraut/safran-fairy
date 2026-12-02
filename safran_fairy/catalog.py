@@ -17,17 +17,18 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
-import boto3
 import pandas as pd
 from pyproj import Transformer
 
-from .report import banner, line, phase, summary
-
+from .bucket import s3_objects
 from .convert import regular_axes
+from .report import banner, line, phase, summary
 from .tools import parse_filename
 
 
 STAC_VERSION = "1.1.0"
+# Where the catalogue lives on the bucket, beside the "data/" folder
+STAC_PREFIX = "stac-data"
 EXTENSIONS = [
     "https://stac-extensions.github.io/datacube/v2.2.0/schema.json",
     "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
@@ -193,8 +194,7 @@ def build_item(variable, remote, meta, x, y, collection_id, urls) -> dict:
     }
 
 
-def build_collection(items, variables_meta, collection_id, urls, interval,
-                     bbox) -> dict:
+def build_collection(items, collection_id, urls, interval, bbox) -> dict:
     """The collection, which sums up what its items hold."""
     return {
         "type": "Collection",
@@ -270,36 +270,31 @@ def build_root_catalog(catalog_id, urls, collection_title, existing=None) -> dic
     }
 
 
-def read_root_catalog(s3, S3_BUCKET):
+def read_root_catalog(s3, bucket: str):
     """The root catalogue online, or None if it does not exist yet."""
     try:
-        return json.loads(
-            s3.get_object(Bucket=S3_BUCKET, Key="stac-data/catalog.json")["Body"].read())
+        return json.loads(s3.get_object(Bucket=bucket,
+                                        Key=f"{STAC_PREFIX}/catalog.json")["Body"].read())
     except Exception:
         return None
 
 
-def generate_stac_catalog(CATALOG_DIR,
-                          S3_BUCKET: str,
-                          S3_PREFIX: str = "",
-                          METADATA_VARIABLES_FILE: str = None,
-                          METADATA_GRID_FILE: str = None,
-                          OUTPUT_DIR: str = None,
-                          S3_ACCESS_KEY: str = None,
-                          S3_SECRET_KEY: str = None,
-                          S3_ENDPOINT: str = None,
-                          S3_REGION: str = None) -> list:
+def generate_stac_catalog(s3, bucket: str, prefix: str, *, catalog_dir,
+                          output_dir, variables_file, grid_file) -> list[Path]:
     """
     Generate the STAC catalogue describing what is published on the bucket.
 
+    The public address of each file is the one of the service the client
+    talks to, followed by the bucket and the key.
+
     Args:
-        CATALOG_DIR (str | Path):      output folder of the catalogue.
-        S3_PREFIX (str):               prefix of the data on the bucket.
-        METADATA_VARIABLES_FILE (str): table of the variables.
-        METADATA_GRID_FILE (str):      reference grid, for the cube dimensions.
-        OUTPUT_DIR (str, optional):    folder of the local outputs. When a file
+        prefix (str):                  folder of the data on the bucket.
+        catalog_dir (str | Path):      output folder of the catalogue.
+        output_dir (str | Path):       folder of the local outputs. When a file
                                        of the bucket is found there, identical,
                                        its checksum is computed and published.
+        variables_file (str | Path):   table of the variables.
+        grid_file (str | Path):        reference grid, for the cube dimensions.
 
     Returns:
         list[Path]: the JSON files written.
@@ -307,51 +302,42 @@ def generate_stac_catalog(CATALOG_DIR,
     banner("catalog")
     phase("CATALOGUE STAC")
 
-    base_url = f"{S3_ENDPOINT.rstrip('/')}/{S3_BUCKET}"
-    dataset = S3_PREFIX.strip("/").split("/")[-1] if S3_PREFIX else "dataset"
-    urls = {"base": f"{base_url}/stac-data/{dataset}",
-            "catalog": f"{base_url}/stac-data/catalog.json",
-            "collection": f"{base_url}/stac-data/{dataset}/collection.json"}
+    base_url = f"{s3.meta.endpoint_url.rstrip('/')}/{bucket}"
+    dataset = prefix.strip("/").split("/")[-1] if prefix else "dataset"
+    urls = {"base": f"{base_url}/{STAC_PREFIX}/{dataset}",
+            "catalog": f"{base_url}/{STAC_PREFIX}/catalog.json",
+            "collection": f"{base_url}/{STAC_PREFIX}/{dataset}/collection.json"}
     collection_id = f"sim2-{dataset}"
-
-    s3 = boto3.client("s3", aws_access_key_id=S3_ACCESS_KEY,
-                      aws_secret_access_key=S3_SECRET_KEY,
-                      endpoint_url=S3_ENDPOINT, region_name=S3_REGION)
 
     # The newest per (variable, version): both namings coexist for as long as
     # the legacy files have not been removed from the bucket.
     newest = {}
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=S3_BUCKET,
-                                                             Prefix=S3_PREFIX):
-        for obj in page.get("Contents", []):
-            name = Path(obj["Key"]).name
-            parsed = parse_filename(name)
-            if not parsed:
-                continue
-            key = (parsed["variable"], parsed["version"])
-            if key in newest and newest[key]["last_day"] >= parsed["last_day"]:
-                continue
-            newest[key] = {**parsed, "filename": name,
-                           "url": f"{base_url}/{obj['Key']}",
-                           "size": obj["Size"],
-                           "created": f"{obj['LastModified']:%Y-%m-%dT%H:%M:%SZ}"}
+    for obj in s3_objects(s3, bucket, prefix):
+        name = Path(obj["Key"]).name
+        parsed = parse_filename(name)
+        if not parsed:
+            continue
+        key = (parsed["variable"], parsed["version"])
+        if key in newest and newest[key]["last_day"] >= parsed["last_day"]:
+            continue
+        newest[key] = {**parsed, "filename": name,
+                       "url": f"{base_url}/{obj['Key']}",
+                       "size": obj["Size"],
+                       "created": f"{obj['LastModified']:%Y-%m-%dT%H:%M:%SZ}"}
 
     if not newest:
         line("⚠️  aucun fichier reconnu sur le bucket")
         return []
 
     # Checksum computed on the local copy, when it matches to the byte.
-    if OUTPUT_DIR:
-        for remote in newest.values():
-            local = Path(OUTPUT_DIR) / remote["filename"]
-            if local.exists() and local.stat().st_size == remote["size"]:
-                remote["checksum"] = multihash_sha256(local)
+    for remote in newest.values():
+        local = Path(output_dir) / remote["filename"]
+        if local.exists() and local.stat().st_size == remote["size"]:
+            remote["checksum"] = multihash_sha256(local)
 
-    var_meta = {}
-    if METADATA_VARIABLES_FILE and Path(METADATA_VARIABLES_FILE).exists():
-        var_meta = pd.read_csv(METADATA_VARIABLES_FILE,
-                               index_col="variable").to_dict(orient="index")
-    x, y = regular_axes(METADATA_GRID_FILE)
+    var_meta = pd.read_csv(variables_file,
+                           index_col="variable").to_dict(orient="index")
+    x, y = regular_axes(grid_file)
 
     # Sorted on a key that accepts both namings: "version" is None on the
     # target naming, and sorted() on the raw pairs would then compare None with
@@ -363,15 +349,15 @@ def generate_stac_catalog(CATALOG_DIR,
              for (variable, _), remote in ordered]
     interval = (min(i["properties"]["start_datetime"] for i in items),
                 max(i["properties"]["end_datetime"] for i in items))
-    collection = build_collection(items, var_meta, collection_id, urls, interval,
+    collection = build_collection(items, collection_id, urls, interval,
                                   bbox_wgs84(x, y))
 
-    root = build_root_catalog(S3_BUCKET, urls, collection["title"],
-                              read_root_catalog(s3, S3_BUCKET))
+    root = build_root_catalog(bucket, urls, collection["title"],
+                              read_root_catalog(s3, bucket))
 
     # The local tree mirrors the one on the bucket, so that publishing is a
     # plain copy and anything left over shows at the same place on both sides.
-    catalog_dir = Path(CATALOG_DIR)
+    catalog_dir = Path(catalog_dir)
     items_dir = catalog_dir / dataset / "items"
     items_dir.mkdir(parents=True, exist_ok=True)
     for old in catalog_dir.rglob("*.json"):

@@ -288,7 +288,7 @@ safran_fairy/convert.py      écriture des NetCDF et des métadonnées
 safran_fairy/build.py        assemblage de la chronique
 safran_fairy/check.py        contrôle bloquant avant publication
 safran_fairy/catalog.py      catalogue STAC
-safran_fairy/upload_s3.py    publication
+safran_fairy/bucket.py       publication sur le bucket S3
 ```
 
 Le code et ses commentaires sont en anglais, les messages affichés en français.

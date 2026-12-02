@@ -21,24 +21,24 @@ from .report import (Timer, banner, human_size, is_terminal, line,
 from .sources import Resource, check_inventory, describe, list_resources
 
 
-def load_state(STATE_FILE) -> dict:
+def load_state(state_file) -> dict:
     """Read what was downloaded last time, keyed by resource id."""
-    if os.path.exists(STATE_FILE):
-        with open(STATE_FILE) as f:
+    if os.path.exists(state_file):
+        with open(state_file) as f:
             return json.load(f)
     return {}
 
 
-def save_state(state: dict, STATE_FILE) -> None:
-    with open(STATE_FILE, "w") as f:
+def save_state(state: dict, state_file) -> None:
+    with open(state_file, "w") as f:
         json.dump(state, f, indent=2)
 
 
-def local_path(resource: Resource, DOWNLOAD_DIR) -> Path:
-    return Path(DOWNLOAD_DIR) / resource.filename
+def local_path(resource: Resource, download_dir) -> Path:
+    return Path(download_dir) / resource.filename
 
 
-def has_changed(resource: Resource, state: dict, DOWNLOAD_DIR) -> bool:
+def has_changed(resource: Resource, state: dict, download_dir) -> bool:
     """
     Whether a resource must be downloaded again.
 
@@ -55,7 +55,7 @@ def has_changed(resource: Resource, state: dict, DOWNLOAD_DIR) -> bool:
     if resource.size and known.get("size_bytes") != resource.size:
         return True
 
-    path = local_path(resource, DOWNLOAD_DIR)
+    path = local_path(resource, download_dir)
     if not path.exists():
         return True
     if resource.size and path.stat().st_size != resource.size:
@@ -64,12 +64,12 @@ def has_changed(resource: Resource, state: dict, DOWNLOAD_DIR) -> bool:
     return False
 
 
-def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
+def download_file(resource: Resource, download_dir) -> dict | None:
     """
     Fetch one resource. Writes to a ".part" file renamed once complete, so
     that an interrupted run never leaves behind a file that looks whole.
     """
-    path = local_path(resource, DOWNLOAD_DIR)
+    path = local_path(resource, download_dir)
     partial = path.with_suffix(path.suffix + ".part")
     animated = is_terminal()
 
@@ -114,7 +114,7 @@ def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
         return None
 
 
-def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
+def remove_orphans(resources: list[Resource], download_dir) -> list[Path]:
     """
     Delete the local files that upstream no longer publishes.
 
@@ -127,7 +127,7 @@ def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
     incomplete list, the run would have stopped well before reaching this.
     """
     expected = {r.filename for r in resources}
-    orphans = [f for f in Path(DOWNLOAD_DIR).glob("*")
+    orphans = [f for f in Path(download_dir).glob("*")
                if f.is_file() and f.name not in expected]
     if not orphans:
         return []
@@ -141,17 +141,17 @@ def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
     return orphans
 
 
-def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
+def download(base_url, dataset_id, download_dir, state_file, *,
              resources: list[Resource] | None = None) -> list[Resource]:
     """
     Bring the local mirror of the upstream dataset up to date.
 
     Args:
-        STATE_FILE (str | Path):   JSON record of past downloads, created on
+        base_url (str):            root of the data.gouv.fr API.
+        dataset_id (str):          identifier of the dataset.
+        download_dir (str | Path): destination folder, created if missing.
+        state_file (str | Path):   JSON record of past downloads, created on
                                    the first call.
-        DOWNLOAD_DIR (str | Path): destination folder, created if missing.
-        METEO_BASE_URL (str):      root of the data.gouv.fr API.
-        METEO_DATASET_ID (str):    identifier of the dataset.
         resources (list[Resource], optional): inventory already read. The API
                                               is queried otherwise.
 
@@ -166,10 +166,10 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
     """
     banner("download")
 
-    Path(DOWNLOAD_DIR).mkdir(parents=True, exist_ok=True)
+    Path(download_dir).mkdir(parents=True, exist_ok=True)
 
     if resources is None:
-        resources = list_resources(METEO_BASE_URL, METEO_DATASET_ID)
+        resources = list_resources(base_url, dataset_id)
 
     phase("INVENTAIRE", describe(resources))
 
@@ -179,10 +179,10 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
             line(f"❌ {anomaly}")
         raise RuntimeError("l'inventaire amont ne correspond plus au format attendu")
 
-    remove_orphans(resources, DOWNLOAD_DIR)
+    remove_orphans(resources, download_dir)
 
-    state = load_state(STATE_FILE)
-    to_download = [r for r in resources if has_changed(r, state, DOWNLOAD_DIR)]
+    state = load_state(state_file)
+    to_download = [r for r in resources if has_changed(r, state, download_dir)]
     volume = sum(r.size or 0 for r in to_download)
 
     phase("TÉLÉCHARGEMENT",
@@ -196,10 +196,10 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
     with Timer() as total:
         for i, resource in enumerate(to_download, 1):
             with Timer() as timer:
-                result = download_file(resource, DOWNLOAD_DIR)
+                result = download_file(resource, download_dir)
             if result:
                 state[resource.id] = result
-                save_state(state, STATE_FILE)
+                save_state(state, state_file)
                 downloaded.append(resource)
                 line(f"[{i}/{len(to_download)}] {resource.filename:32s} "
                      f"{human_size(result['size_bytes']):>8s}   {timer}")

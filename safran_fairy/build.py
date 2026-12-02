@@ -34,7 +34,7 @@ from .report import Timer, banner, human_size, line, phase, summary
 from .tools import build_filename
 
 
-# Files left by convert.py in CONVERT_DIR.
+# Files left by convert.py in convert_dir.
 _YEAR = re.compile(r"^(?P<variable>[A-Za-z0-9_]+)_QUOT_SIM2_(?P<year>\d{4})\.nc$")
 _ROLLING = re.compile(r"^(?P<variable>[A-Za-z0-9_]+)_QUOT_SIM2_latest\.nc$")
 
@@ -56,7 +56,7 @@ def _run(command: list[str]) -> None:
                            f"{result.stderr.strip() or result.stdout.strip()}")
 
 
-def inventory(CONVERT_DIR) -> dict[str, dict]:
+def inventory(convert_dir) -> dict[str, dict]:
     """
     Sort the converted cache by variable.
 
@@ -64,7 +64,7 @@ def inventory(CONVERT_DIR) -> dict[str, dict]:
         dict: {variable: {"years": {year: Path}, "rolling": Path | None}}
     """
     found: dict[str, dict] = {}
-    for path in sorted(Path(CONVERT_DIR).glob("*.nc")):
+    for path in sorted(Path(convert_dir).glob("*.nc")):
         match = _YEAR.match(path.name)
         if match:
             entry = found.setdefault(match["variable"], {"years": {}, "rolling": None})
@@ -127,7 +127,7 @@ def _rolling_tail(rolling: Path, after: pd.Timestamp, work_dir: Path) -> Path | 
     return tail
 
 
-def _sweep(OUTPUT_DIR: Path) -> list[Path]:
+def _sweep(output_dir: Path) -> list[Path]:
     """
     Remove what an interrupted assembly left behind.
 
@@ -140,7 +140,7 @@ def _sweep(OUTPUT_DIR: Path) -> list[Path]:
     It is rare, but nothing else does it, and it costs three globs.
     """
     leftovers = [p for pattern in ("*_tail.nc", "*_QUOT_SIM2_tmp.nc", "*.ncrcat.tmp")
-                 for p in OUTPUT_DIR.glob(pattern)]
+                 for p in output_dir.glob(pattern)]
     for p in leftovers:
         p.unlink(missing_ok=True)
     if leftovers:
@@ -164,7 +164,7 @@ def _up_to_date(target: Path, inputs: list[Path]) -> bool:
     return all(p.stat().st_mtime <= mtime for p in inputs)
 
 
-def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
+def build_variable(variable: str, entry: dict, output_dir: Path, *,
                    force: bool = False) -> Path:
     """
     Build the output file of one variable and return its path.
@@ -185,7 +185,7 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
     if entry["rolling"]:
         end = max(end, _last_day(entry["rolling"]))
     inputs = ordered + ([entry["rolling"]] if entry["rolling"] else [])
-    target = OUTPUT_DIR / build_filename(
+    target = output_dir / build_filename(
         variable, f"{_first_day(ordered[0]):%Y%m%d}", f"{end:%Y%m%d}")
     if not force and _up_to_date(target, inputs):
         line(f"{variable:12s} déjà à jour, {target.name}")
@@ -194,18 +194,18 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
     pieces = list(ordered)
     tail = None
     if entry["rolling"]:
-        tail = _rolling_tail(entry["rolling"], last_year_day, OUTPUT_DIR)
+        tail = _rolling_tail(entry["rolling"], last_year_day, output_dir)
         if tail:
             pieces.append(tail)
 
-    tmp = OUTPUT_DIR / f"{variable}_QUOT_SIM2_tmp.nc"
+    tmp = output_dir / f"{variable}_QUOT_SIM2_tmp.nc"
     with Timer() as timer:
         _run(NCRCAT + [str(p) for p in pieces] + [str(tmp)])
         if tail:
             tail.unlink(missing_ok=True)
         _stamp_provenance(tmp, sorted(years), tail)
         first_day, last_day = _bounds(tmp)
-        output = OUTPUT_DIR / build_filename(variable, first_day, last_day)
+        output = output_dir / build_filename(variable, first_day, last_day)
         tmp.replace(output)
 
     extra = " + glissant" if tail else ""
@@ -214,14 +214,14 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
     return output
 
 
-def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
+def build(convert_dir, output_dir, *, variables: list[str] | None = None,
           force: bool = False) -> list[Path]:
     """
     Assemble one continuous record per variable from the yearly cache.
 
     Args:
-        CONVERT_DIR (str | Path):        cache of NetCDF per variable and year.
-        OUTPUT_DIR (str | Path):         output folder, created if missing.
+        convert_dir (str | Path):        cache of NetCDF per variable and year.
+        output_dir (str | Path):         output folder, created if missing.
         variables (list[str], optional): variables to assemble. If None, every
                                          one present in the cache.
         force (bool):                    assemble again even an output that is
@@ -232,11 +232,11 @@ def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
     """
     banner("build")
 
-    OUTPUT_DIR = Path(OUTPUT_DIR)
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    _sweep(OUTPUT_DIR)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    _sweep(output_dir)
 
-    found = inventory(CONVERT_DIR)
+    found = inventory(convert_dir)
     if variables:
         unknown = sorted(set(variables) - set(found))
         if unknown:
@@ -248,7 +248,7 @@ def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
     built = []
     with Timer() as total:
         for variable in sorted(found):
-            built.append(build_variable(variable, found[variable], OUTPUT_DIR,
+            built.append(build_variable(variable, found[variable], output_dir,
                                         force=force))
 
     summary({"sorties": len(built),

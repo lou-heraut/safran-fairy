@@ -48,7 +48,7 @@ def catalogue(tmp_path, variables_file, grid_file, monkeypatch) -> dict:
     x, y = regular_axes(grid_file)
     items = [build_item(v, published(v), meta[v], x, y, "sim2-safran-fairy", URLS)
              for v in sorted(meta)]
-    collection = build_collection(items, meta, "sim2-safran-fairy", URLS,
+    collection = build_collection(items, "sim2-safran-fairy", URLS,
                                   ("1958-08-01T00:00:00Z", "2026-11-30T00:00:00Z"),
                                   bbox_wgs84(x, y))
     root = build_root_catalog("bucket", URLS, collection["title"])

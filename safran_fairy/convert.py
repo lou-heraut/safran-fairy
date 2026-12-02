@@ -32,7 +32,7 @@ REFERENCES = ("https://www.data.gouv.fr/datasets/6569b27598256cc583c917a7 ; "
               "https://doi.org/10.57745/BAZ12C")
 
 
-def read_grid(METADATA_GRID_FILE):
+def read_grid(grid_file):
     """
     Read the reference grid supplied by Météo-France.
 
@@ -44,7 +44,7 @@ def read_grid(METADATA_GRID_FILE):
         - The coordinates are copied as they are, never reprojected: they are
           the producer's.
     """
-    grid = pd.read_csv(METADATA_GRID_FILE, sep=";", decimal=",")
+    grid = pd.read_csv(grid_file, sep=";", decimal=",")
     grid = grid.rename(columns={"LAMBX (hm)": "x", "LAMBY (hm)": "y",
                                 "LAT_DG": "lat", "LON_DG": "lon"})
     grid["x"] *= 100
@@ -52,7 +52,7 @@ def read_grid(METADATA_GRID_FILE):
     return grid.set_index(["y", "x"])[["lat", "lon"]]
 
 
-def regular_axes(METADATA_GRID_FILE):
+def regular_axes(grid_file):
     """
     The complete x and y axes of the SAFRAN grid, at a regular 8 km step.
 
@@ -63,14 +63,14 @@ def regular_axes(METADATA_GRID_FILE):
     also guarantees that every yearly file shares exactly the same grid, which
     ncrcat needs to concatenate them.
     """
-    grid = read_grid(METADATA_GRID_FILE).reset_index()
+    grid = read_grid(grid_file).reset_index()
     step = 8000
     x = np.arange(grid["x"].min(), grid["x"].max() + step, step)
     y = np.arange(grid["y"].min(), grid["y"].max() + step, step)
     return x, y
 
 
-def add_lat_lon(ds, METADATA_GRID_FILE):
+def add_lat_lon(ds, grid_file):
     """
     Add latitude and longitude as two dimensional auxiliary variables.
 
@@ -83,7 +83,7 @@ def add_lat_lon(ds, METADATA_GRID_FILE):
     up the geotransform, which makes the file unreadable as a raster. Checked
     on both forms.
     """
-    grid = read_grid(METADATA_GRID_FILE)
+    grid = read_grid(grid_file)
     shape = (ds.sizes["y"], ds.sizes["x"])
     lat = np.full(shape, np.nan)
     lon = np.full(shape, np.nan)
@@ -98,7 +98,7 @@ def add_lat_lon(ds, METADATA_GRID_FILE):
             continue
         lat[i, j], lon[i, j] = row["lat"], row["lon"]
     if missing:
-        print(f"   ⚠️  {missing} point(s) de la grille hors du domaine du fichier")
+        line(f"⚠️  {missing} point(s) de la grille hors du domaine du fichier")
 
     ds = ds.assign(
         latitude=(("y", "x"), lat, {"standard_name": "latitude",
@@ -141,14 +141,20 @@ def var_title(var, metadata_variables):
     return var
 
 
-def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
-                  METADATA_GRID_FILE=None):
-    metadata_variables = pd.read_csv(METADATA_VARIABLES_FILE,
-                                     index_col="variable")
+def convert_file(parquet_file, convert_dir, variables_file, grid_file) -> Path:
+    """
+    Convert one Parquet file into a georeferenced NetCDF and return its path.
 
-    var = file.stem.split("_QUOT_SIM2")[0]
+    The grid always comes from the reference file: without it the axes would
+    be read from the data, one column short, and the file could not be
+    georeferenced.
+    """
+    parquet_file = Path(parquet_file)
+    metadata_variables = pd.read_csv(variables_file, index_col="variable")
 
-    data = pd.read_parquet(file)
+    var = parquet_file.stem.split("_QUOT_SIM2")[0]
+
+    data = pd.read_parquet(parquet_file)
     data = data.rename(columns={"LAMBX": "L2_X", "LAMBY": "L2_Y", "DATE": "time"})
     data["L2_X"] = data["L2_X"] * 100
     data["L2_Y"] = data["L2_Y"] * 100
@@ -163,7 +169,7 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
     ds.attrs["title"] = f"SIM2 {var} : {var_title(var, metadata_variables)}"
     ds.attrs["history"] = (
         f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} : produit par "
-        f"safran-fairy depuis {file.name}")
+        f"safran-fairy depuis {parquet_file.name}")
     ds.attrs["references"] = REFERENCES
     ds.attrs["crs"] = f"EPSG:{EPSG}"
     ds.attrs["grid_mapping_name"] = "lambert_conformal_conic"
@@ -234,18 +240,17 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
             ds[var].attrs["aggregation_period"] = var_meta["periode_agregation"]
         ds[var].attrs["grid_mapping"] = "crs"
 
-    if METADATA_GRID_FILE:
-        x, y = regular_axes(METADATA_GRID_FILE)
-        # The grid comes from the reference: one column of the rectangle holds
-        # no point, and deducing it from the data would drop it.
-        ds = ds.reindex(x=x, y=y)
-        ds = add_lat_lon(ds, METADATA_GRID_FILE)
+    # The grid comes from the reference: one column of the rectangle holds no
+    # point, and deducing it from the data would drop it.
+    x, y = regular_axes(grid_file)
+    ds = ds.reindex(x=x, y=y)
+    ds = add_lat_lon(ds, grid_file)
     if var in metadata_variables.index:
         bounds = metadata_variables.loc[var]["bornes_h"]
         if pd.notna(bounds) and str(bounds).strip():
             ds = add_time_bounds(ds, str(bounds).strip())
 
-    output_file = CONVERT_DIR / file.with_suffix(".nc").name
+    output_file = Path(convert_dir) / parquet_file.with_suffix(".nc").name
     encoding = {
         var: {"zlib": True, "complevel": 4, "dtype": "float32",
               "chunksizes": (min(TIME_CHUNK, ds.sizes["time"]),
@@ -265,44 +270,42 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
     return output_file
 
 
-def convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
-            splited_files=None, METADATA_GRID_FILE=None,
-            verbose: bool = True):
+def convert(split_dir, convert_dir, files=None, *, variables_file, grid_file,
+            verbose: bool = True) -> list[Path]:
     """
     Convert the Parquet files into georeferenced NetCDF files.
 
     Args:
-        SPLIT_DIR (str | Path):   folder of the Parquet files.
-        CONVERT_DIR (str | Path): output folder, created if missing.
-        splited_files (list[Path], optional): Parquet files to convert. If
-                                              None, every *.parquet of SPLIT_DIR.
+        split_dir (str | Path):      folder of the Parquet files.
+        convert_dir (str | Path):    output folder, created if missing.
+        files (list[Path], optional): Parquet files to convert. If None, every
+                                     *.parquet of split_dir.
+        variables_file (str | Path): table of the variables, for the metadata.
+        grid_file (str | Path):      reference grid.
+        verbose (bool):              False when the caller reports by itself,
+                                     as the processing loop does.
 
     Returns:
-        list[Path]: the NetCDF files written, e.g. CONVERT_DIR/T_QUOT_SIM2_1958.nc
+        list[Path]: the NetCDF files written, e.g. convert_dir/T_QUOT_SIM2_1958.nc
 
     Notes:
         - CRS: EPSG:27572 (Lambert II étendu).
         - Compression: zlib level 4, variables in float32, time in float64.
     """
-
-    SPLIT_DIR = Path(SPLIT_DIR)
-    CONVERT_DIR = Path(CONVERT_DIR)
-    CONVERT_DIR.mkdir(parents=True, exist_ok=True)
-
-    if splited_files is None:
-        splited_files = sorted(Path(SPLIT_DIR).glob("*.parquet"))
+    Path(convert_dir).mkdir(parents=True, exist_ok=True)
+    if files is None:
+        files = sorted(Path(split_dir).glob("*.parquet"))
 
     if verbose:
         banner("convert")
-        phase("CONVERSION", f"{len(splited_files)} fichier(s)")
+        phase("CONVERSION", f"{len(files)} fichier(s)")
 
     converted_files = []
-    for i, file in enumerate(splited_files, start=1):
-        output_file = create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
-                                    METADATA_GRID_FILE)
+    for i, file in enumerate(files, 1):
+        output_file = convert_file(file, convert_dir, variables_file, grid_file)
         converted_files.append(output_file)
         if verbose:
-            line(f"[{i}/{len(splited_files)}] {output_file.name}")
+            line(f"[{i}/{len(files)}] {output_file.name}")
 
     if verbose:
         summary({"NetCDF": len(converted_files),
