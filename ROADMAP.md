@@ -11,24 +11,18 @@ celle de la remise en forme du dépôt dans
 
 Ce fichier ne garde que l'avenir : ce qui est fait en sort.
 
-## Mettre le serveur à jour sur la première version
+## Suivre le premier run de nuit en 1.0.0
 
-La première version est publiée sur GitHub avec son tag, mais le serveur n'en
-a pas le code. Avant elle, GitHub n'avait rien reçu depuis le 11 septembre
-(`761cf14`), et le serveur se met à jour par `git pull` : il tourne au plus sur
-ce commit.
+Le serveur est passé en 1.0.0 le 3 décembre 2026 vers minuit, par les deux
+gestes que décrit le [CHANGELOG](CHANGELOG.md) : la première mise à jour a
+échoué sur `requirements.txt` comme prévu, la seconde a installé la version.
+Il venait de `761cf14`, du 11 septembre.
 
-Sur le serveur, les deux gestes que décrit le [CHANGELOG](CHANGELOG.md)
-(`MODE=prod`, vérifié le 2 décembre, puis `make update` deux fois), et suivre
-le run de nuit suivant. Ce qui doit en sortir : 26 fichiers contrôlés et
-envoyés, un attribut `history` qui cite le numéro de version, et le même numéro
-dans le `processing:software` du catalogue.
-
-Vérifier au passage la version de Python du serveur (`python3 --version`).
-NCO 5.0.6 laisse penser à une distribution livrée avec Python 3.10, que
-`pyproject.toml` accepte et que `tests/test_syntax.py` protège. Si c'est 3.12
-ou plus, le repère correspondant de [dev/decisions.md](dev/decisions.md) peut
-tomber.
+Le run de 02:00 qui suit est le premier de ce code en production. Ce qui doit
+en sortir, par `make service-logs-last-run` : 26 fichiers contrôlés et envoyés,
+un catalogue contrôlé et envoyé, aucun arrêt. Puis, sur ce qui est en ligne, un
+attribut `history` qui cite `safran-fairy 1.0.0`, et le même numéro dans le
+`processing:software` d'un item du catalogue.
 
 ## Renommer le dépôt, le paquet et le point d'entrée
 

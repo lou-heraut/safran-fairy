@@ -104,8 +104,8 @@ entrées.
 **Le code reste lisible par Python 3.10** (2 décembre 2026, `32e7917`). Le
 poste de développement est en 3.12, qui accepte qu'une f-string réutilise ses
 propres guillemets dans un champ de remplacement ; 3.10 refuse alors le fichier
-entier. `pyproject.toml` accepte 3.10, et le serveur, en NCO 5.0.6, est
-vraisemblablement sur une distribution livrée avec. Un script de mise en forme
+entier. `pyproject.toml` accepte 3.10, et le serveur y est : Python 3.10.12,
+constaté le 3 décembre 2026 en l'installant en 1.0.0. Un script de mise en forme
 a produit cette syntaxe dans dix fichiers sans qu'aucun outil du poste ne le
 voie, d'où `tests/test_syntax.py`. Ce repère tombe si le serveur passe en 3.12
 et que `requires-python` le suit.
