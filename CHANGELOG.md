@@ -7,8 +7,10 @@ le premier quand leur forme change.
 
 ## [Non publié]
 
-Aucune version n'a encore été numérotée. Cette section décrit le service tel
-qu'il tourne depuis le 9 septembre 2026, et ce qui a changé depuis.
+## [1.0.0] - 2026-12-03
+
+Première version numérotée : le service tel qu'il tourne depuis le
+9 septembre 2026, et ce qui a changé depuis.
 
 **Mettre à jour le serveur demande deux gestes, une seule fois.** Vérifier que
 `.env` porte `MODE=prod`, sans quoi le run de nuit suivant ne publierait plus.

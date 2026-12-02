@@ -5,28 +5,30 @@
 que chaque version a livré est dans [CHANGELOG.md](CHANGELOG.md), les repères
 du projet et leur raison dans [dev/decisions.md](dev/decisions.md), l'histoire
 de la réparation de septembre dans
-[dev/plans/2026-09-03_pipeline-repair.md](dev/plans/2026-09-03_pipeline-repair.md).
+[dev/plans/2026-09-03_pipeline-repair.md](dev/plans/2026-09-03_pipeline-repair.md),
+celle de la remise en forme du dépôt dans
+[dev/plans/2026-12-02_repo-hygiene.md](dev/plans/2026-12-02_repo-hygiene.md).
 
 Ce fichier ne garde que l'avenir : ce qui est fait en sort.
 
-## Publier la première version
+## Mettre le serveur à jour sur la première version
 
-La remise en forme du dépôt est terminée, son déroulé est dans
-[dev/plans/2026-12-02_repo-hygiene.md](dev/plans/2026-12-02_repo-hygiene.md).
-La section « Non publié » du [CHANGELOG](CHANGELOG.md) forme un ensemble
-utilisable : le service tel qu'il tourne depuis septembre, et son code remis en
-forme. Le numéro prévu est 1.0.0.
+La première version est publiée sur GitHub avec son tag, mais le serveur n'en
+a pas le code. Avant elle, GitHub n'avait rien reçu depuis le 11 septembre
+(`761cf14`), et le serveur se met à jour par `git pull` : il tourne au plus sur
+ce commit.
 
-Publier, c'est fixer le numéro dans `safran_fairy/__init__.py` et
-`CITATION.cff`, dater la section du CHANGELOG, poser le tag `v1.0.0`, puis
-mettre le serveur à jour avec les deux gestes que décrit le CHANGELOG et suivre
-le run de nuit suivant. Deux points à trancher d'ici là :
+Sur le serveur, les deux gestes que décrit le [CHANGELOG](CHANGELOG.md)
+(`MODE=prod`, vérifié le 2 décembre, puis `make update` deux fois), et suivre
+le run de nuit suivant. Ce qui doit en sortir : 26 fichiers contrôlés et
+envoyés, un attribut `history` qui cite le numéro de version, et le même numéro
+dans le `processing:software` du catalogue.
 
-- le catalogue annonce `"processing:software": {"safran-fairy": "en
-  développement"}` : il pourrait porter le numéro de version, lu dans le code ;
-- la version de Python du serveur, à vérifier (`python3 --version`). NCO 5.0.6
-  laisse penser à une distribution livrée avec Python 3.10, que
-  `pyproject.toml` accepte et que `tests/test_syntax.py` protège.
+Vérifier au passage la version de Python du serveur (`python3 --version`).
+NCO 5.0.6 laisse penser à une distribution livrée avec Python 3.10, que
+`pyproject.toml` accepte et que `tests/test_syntax.py` protège. Si c'est 3.12
+ou plus, le repère correspondant de [dev/decisions.md](dev/decisions.md) peut
+tomber.
 
 ## Renommer le dépôt, le paquet et le point d'entrée
 

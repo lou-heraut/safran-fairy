@@ -16,7 +16,7 @@ Typical use:
 # The single source of the version number: pyproject.toml reads it from here,
 # and CITATION.cff repeats it from the first release on, which
 # tests/test_version.py checks.
-__version__ = "1.0.0.dev0"
+__version__ = "1.0.0"
 
 from .sources import (Resource, check_inventory, data_resources, data_sources,
                       describe, is_data_filename, list_resources)
