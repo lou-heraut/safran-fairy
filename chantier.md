@@ -25,18 +25,18 @@ corrige, plus que le symptôme.
 
 ## Où on en est
 
-La production est reconstruite et publiée. Les 26 fichiers en ligne couvrent
-1958-08-01 à 2026-09-08, le bucket ne contient plus qu'eux, et le catalogue est
-valide. Reste à republier ce catalogue avec l'emprise corrigée, et à surveiller
-les premières exécutions automatiques.
+La production tourne seule. Constaté le 2 décembre sur ce qui est en ligne :
+les 26 items du catalogue ont été republiés la nuit même, à 03:15 UTC, et
+couvrent tous 1958-08-01 à 2026-11-30. Restent deux liens de la fiche
+Dataverse, l'hygiène du dépôt, et des améliorations qui ne sont pas engagées.
 
 ```
 phase 0   S3 assaini            fait, plus aucun fichier hérité
 phase 1   pipeline réécrit      fait
 phase 2   validé sur T          fait, identique à la prod sur 24 806 jours
-phase 3   rebuild et prod       fait, sauf la surveillance
+phase 3   rebuild et prod       fait
 phase 4   fichier NetCDF        fait
-phase 5   catalogue STAC        publié, à republier avec l'emprise corrigée
+phase 5   catalogue STAC        fait
 phase 6   flux et empreinte     fait
 phase 7   documentation         fait
 phase 8   hygiène du dépôt      partiellement fait
@@ -69,39 +69,43 @@ Aucun `glob` ne décide plus de rien.
 - [x] publier le catalogue refondu.
 - [x] republier le catalogue avec l'emprise corrigée, fait le 9 septembre à
       15:08. Les 26 items portent l'emprise qui couvre les 9 892 points.
-- [ ] surveiller trois exécutions automatiques. Le timer est actif, la première
-      est celle de la nuit du 9 au 10 septembre.
-- [ ] reporter dans INSTALL.md les mesures du 9 septembre, à la place des
-      estimations faites sur une variable.
-- [ ] **reconstruire et republier `ETP`, qui porte un `time_bnds` de trop.** La
-      fiche de variables lui donnait `]06UTC-06UTC]` et `6:30` par analogie avec
-      `EVAP` et `PE` ; c'est retiré depuis le 9 septembre, le pourquoi est dans
-      CLAUDE.md. Le fichier en ligne, lui, porte encore ces bornes : elles
-      s'écrivent dans `create_netcdf()`, donc au niveau des fichiers annuels, et
-      changer la fiche ne suffit pas. Il faut repasser la chaîne sur cette seule
-      variable, `--variables ETP`, réassembler, contrôler et republier 273 Mo.
-      Le catalogue suit.
+- [x] surveiller les exécutions automatiques. Constaté le 2 décembre : le
+      catalogue en ligne datait de la nuit, et les fichiers couvraient jusqu'au
+      30 novembre.
+- [x] reporter dans INSTALL.md les mesures du 9 septembre, à la place des
+      estimations faites sur une variable (`752ded6`).
+- [x] **reconstruire et republier `ETP`, qui portait un `time_bnds` de trop.**
+      Constaté le 2 décembre sur le fichier en ligne, lu à distance : plus de
+      `time_bnds`, et `cell_methods` vaut `time: sum` seul.
+- [x] déployer la correction de `ncrcat` (`be121f8`). Constaté le 2 décembre
+      sur `T` et `TSUP_H` en ligne : une seule méthode par étiquette,
+      `time: mean` et `time: maximum`, et aucune sur la coordonnée `time`.
 
 ### Le dépôt Dataverse, DOI 10.57745/BAZ12C
 
-La fiche décrit encore le jeu d'avant la refonte. Elle est publique et porte le
-DOI que le catalogue cite, donc elle prime sur le reste pour qui arrive par là.
+La fiche est publique et porte le DOI que le catalogue cite, donc elle prime
+sur le reste pour qui arrive par là. Sa version 12, publiée le 9 septembre à
+17:47 UTC, a remis à jour l'essentiel. Constaté le 2 décembre par l'API
+publique de l'entrepôt.
 
-- [ ] **la grille déposée n'est pas la bonne.** `grid-SIM.gpkg` en ligne a
-      8 813 points, le compte de `SIM2.shp`, Corse absente ; son emprise
-      s'arrête à 1 028 000 en x et commence à 1 705 000 en y. Celle du dépôt,
-      reconstruite depuis le CSV le 3 septembre, en a 9 892, de 60 000 à
-      1 196 000 et de 1 617 000 à 2 681 000. À redéposer.
-- [ ] **« Détails des fichiers » décrit le triptyque**, trois fichiers par
-      variable, `historical`, `previous` et `latest`. Ces fichiers ont été
-      retirés du bucket le 9 septembre. À remplacer par le fichier unique nommé
-      avec sa couverture.
+- [x] **la grille déposée n'était pas la bonne**, 8 813 points, Corse absente.
+      Redéposée : `grid-SIM.gpkg` en ligne a la même somme MD5 que
+      `resources/grid-SIM.gpkg`, celle de 9 892 points reconstruite depuis le
+      CSV le 3 septembre.
+- [x] **« Détails des fichiers » décrivait le triptyque.** La description
+      présente le fichier unique par variable, et dit que les trois anciens
+      ont été retirés le 9 septembre.
 - [ ] le lien vers le code source pointe sur `github.com/louis-heraut`, qui
-      redirige en 301 vers `lou-heraut`. À écrire directement.
-- [ ] `data-access.html` annonce l'URL du catalogue comme lisible « par les
-      utilisateurs humains et machines », alors que
-      `catalog.riverly-data-lake.inrae.fr` sert l'interface de navigation et
-      non du JSON. Même correction que celle faite au README.
+      redirige en 301 vers `lou-heraut`. Corrigé dans la description, mais pas
+      dans le champ de métadonnées « workflowCodeRepository », qui le porte
+      encore.
+- [x] `data-access.html` présentait l'adresse de navigation comme lisible par
+      les machines. Corrigé (`972d70c`) et redéposé, même somme MD5 que le
+      fichier du dépôt.
+- [ ] le lien du même fichier, « Ouvrir le catalogue SAFRAN Fairy (JSON) »,
+      pointe encore sur l'interface de navigation,
+      `catalog.riverly-data-lake.inrae.fr/safran-fairy/collection.json`, qui
+      répond une page et non du JSON.
 - [x] le PDF de description des variables référencé par la fiche est bien la
       documentation à jour, malgré le changement des identifiants de ressource
       en juillet.
@@ -159,8 +163,8 @@ DOI que le catalogue cite, donc elle prime sur le reste pour qui arrive par là.
 ### Améliorations identifiées, non engagées
 
 - [ ] faire reposer la décision d'envoi sur `file:checksum` plutôt que sur la
-      taille, une fois le catalogue publié. La comparaison actuelle laisserait
-      passer deux contenus de taille rigoureusement identique, ce qui est
+      taille, maintenant que le catalogue publié le porte. La comparaison
+      actuelle laisserait passer deux contenus de taille rigoureusement identique, ce qui est
       hautement improbable mais n'est pas une preuve.
 - [ ] `cfchecker` sur les fichiers produits, et ce contrôle dans `check.py`.
 - [x] vérifier le rendu dans l'instance STAC Browser de
@@ -177,18 +181,18 @@ DOI que le catalogue cite, donc elle prime sur le reste pour qui arrive par là.
       production annexe déposé dans `04_data-output` partirait sur le S3 et
       dans le catalogue. Rien ne l'y met aujourd'hui, mais rien ne l'empêche.
 
-## Ce qu'un contrôle du catalogue devrait vérifier
+## Ce que vérifie le contrôle du catalogue
 
-Le pendant de `check.py` pour le catalogue, qui n'existe pas. Les quatre
-premiers points viennent chacun d'un défaut constaté, les autres du même
-raisonnement appliqué à ce qui n'est pas encore arrivé. Une maquette de ce
-contrôle a été passée sur le catalogue en ligne le 9 septembre : 26 items, zéro
-anomalie.
+Les sept points de `check.check_catalog()`, le pendant pour le catalogue de ce
+que `check_file()` fait pour les NetCDF. Les quatre premiers viennent chacun
+d'un défaut constaté, les autres du même raisonnement appliqué à ce qui n'est
+pas encore arrivé.
 
 1. **Les documents sont valides.** Tous les items publiés avant la refonte
    étaient invalides sur `'collection' is a required property`, des mois durant,
-   sans que personne le voie : STAC Browser est tolérant. La validation se fait
-   aujourd'hui à la main, elle devrait précéder toute publication.
+   sans que personne le voie : STAC Browser est tolérant. La validation précède
+   désormais toute publication, quand `stac_valid` est installé, ce que
+   `requirements.txt` laisse facultatif.
 2. **L'emprise couvre la grille.** Que la bbox de chaque item contienne les
    9 892 points du fichier de référence. C'est ce qui manquait le 9 septembre.
 3. **Une variable déclarée par item, et tous les items attendus.** Un envoi
