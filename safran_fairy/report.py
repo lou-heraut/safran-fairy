@@ -31,7 +31,7 @@ def _stamp() -> str:
 
 
 def banner(name: str) -> None:
-    """L'entête d'une phase, une seule fois par phase."""
+    """The header of a phase, printed once per phase."""
     print()
     tprint(name, "small")
 
@@ -41,12 +41,12 @@ def phase(title: str, detail: str = "") -> None:
 
 
 def line(message: str) -> None:
-    """Une ligne d'avancement, typiquement une unité traitée dans une boucle."""
+    """A progress line, typically for one unit handled inside a loop."""
     print(f"{_stamp()}  {message}")
 
 
 def detail(message: str) -> None:
-    """Un détail, aligné sous la ligne à laquelle il se rapporte."""
+    """A detail, aligned under the line it belongs to."""
     print(f"          {message}")
 
 
@@ -69,7 +69,7 @@ def human_size(n_bytes: float) -> str:
 
 
 class Timer:
-    """Mesure une durée et la rend lisible, pour dire ce qui a coûté du temps."""
+    """Measure a duration and make it readable, to tell what cost the time."""
 
     def __enter__(self):
         self.start = time.monotonic()

@@ -3,7 +3,7 @@
 """Shared fixtures.
 
 Most tests build small synthetic files and run in a few seconds. Those marked
-« integration » replay the chain on three real years of the source archive and
+"integration" replay the chain on three real years of the source archive and
 are skipped when those files are not on the disk.
 """
 

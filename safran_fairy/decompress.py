@@ -13,7 +13,7 @@ from .sources import is_data_filename
 
 
 def decompress_file(gz_file, RAW_DIR) -> Path:
-    """Décompresse un .gz dans RAW_DIR et rend le chemin du CSV."""
+    """Expand one .gz into RAW_DIR and return the path of the CSV."""
     output_file = Path(RAW_DIR) / Path(gz_file).stem
     with gzip.open(gz_file, "rb") as source, open(output_file, "wb") as target:
         shutil.copyfileobj(source, target)
@@ -23,18 +23,18 @@ def decompress_file(gz_file, RAW_DIR) -> Path:
 def decompress(DOWNLOAD_DIR, RAW_DIR, downloaded_files=None,
                verbose: bool = True) -> list[Path]:
     """
-    Décompresse les .csv.gz en CSV bruts.
+    Expand the .csv.gz into raw CSV.
 
     Args:
-        DOWNLOAD_DIR (str | Path): dossier des .csv.gz.
-        RAW_DIR (str | Path):      dossier de destination, créé si absent.
-        downloaded_files (list[Path], optional): fichiers à traiter. Si None,
-                                                 tous les .csv.gz reconnus.
-        verbose (bool):            False quand l'appelant rend compte lui-même,
-                                   ce qui est le cas dans la boucle de traitement.
+        DOWNLOAD_DIR (str | Path): folder of the .csv.gz.
+        RAW_DIR (str | Path):      destination folder, created if missing.
+        downloaded_files (list[Path], optional): files to expand. If None,
+                                                 every recognised .csv.gz.
+        verbose (bool):            False when the caller reports by itself,
+                                   as the processing loop does.
 
     Returns:
-        list[Path]: les CSV écrits.
+        list[Path]: the CSV written.
     """
     Path(RAW_DIR).mkdir(parents=True, exist_ok=True)
     if downloaded_files is None:

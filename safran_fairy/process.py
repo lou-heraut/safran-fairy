@@ -25,7 +25,7 @@ from .split import split
 
 
 def wanted_variables(METADATA_VARIABLES_FILE, variables=None) -> list[str]:
-    """Les variables demandées, ou toutes celles que le fichier de métadonnées décrit."""
+    """The requested variables, or every one the metadata file describes."""
     if variables:
         return list(variables)
     return list(pd.read_csv(METADATA_VARIABLES_FILE)["variable"])
@@ -33,11 +33,11 @@ def wanted_variables(METADATA_VARIABLES_FILE, variables=None) -> list[str]:
 
 def already_converted(source: Path, variables, CONVERT_DIR) -> bool:
     """
-    Si tous les NetCDF annuels de cette source existent et lui sont postérieurs.
+    Whether every yearly NetCDF of this source exists and is newer than it.
 
-    C'est cette règle qui rend gratuit le parcours de toutes les sources, et
-    donc qui permet de ne jamais restreindre le traitement au dernier lot
-    téléchargé : mesuré à 6 ms pour 70 sources sur 26 variables.
+    This rule is what makes walking through every source free, and therefore
+    what allows never restricting the processing to the last downloaded
+    batch: measured at 6 ms for 70 sources over 26 variables.
     """
     year = source.name[: -len(".csv.gz")].split("QUOT_SIM2_")[-1]
     mtime = source.stat().st_mtime
@@ -49,19 +49,21 @@ def process(sources, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
             METADATA_VARIABLES_FILE, METADATA_GRID_FILE=None,
             variables=None, overwrite=False) -> list[Path]:
     """
-    Traite les fichiers source un par un, du .csv.gz au NetCDF annuel.
+    Process the source files one by one, from .csv.gz to yearly NetCDF.
 
     Args:
-        sources (list[Path]):  fichiers .csv.gz à traiter.
-        variables (list[str], optional): variables à extraire. Si None, toutes.
-        overwrite (bool):      retraiter même ce qui est déjà converti.
+        sources (list[Path]):            .csv.gz files to process.
+        variables (list[str], optional): variables to extract. If None, all
+                                         of them.
+        overwrite (bool):                process again even what is already
+                                         converted.
 
     Returns:
-        list[Path]: les fichiers source effectivement traités.
+        list[Path]: the source files actually processed.
 
     Notes:
-        - Le CSV et les Parquet ne sont supprimés qu'une fois la conversion
-          réussie : un échec laisse de quoi regarder ce qui s'est passé.
+        - The CSV and Parquet files are only deleted once the conversion has
+          succeeded: a failure leaves something to look at.
     """
     requested = wanted_variables(METADATA_VARIABLES_FILE, variables)
     banner("traitement")

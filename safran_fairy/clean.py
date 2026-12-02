@@ -34,16 +34,16 @@ def _superseded(entries: list[dict]) -> list[dict]:
 
 def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
     """
-    Supprime les sorties périmées d'un dossier, une par variable étant gardée.
+    Delete the superseded outputs of a folder, keeping one per variable.
 
     Args:
-        directory (str | Path):    dossier à nettoyer.
-        keep (list[Path], optional): fichiers à ne jamais supprimer, quels que
-                                     soient leurs noms. Typiquement ceux que le
-                                     run vient de produire.
+        directory (str | Path):      folder to clean.
+        keep (list[Path], optional): files never to delete, whatever their
+                                     names. Typically the ones the run just
+                                     produced.
 
     Returns:
-        list[Path]: les fichiers supprimés.
+        list[Path]: the deleted files.
     """
     directory = Path(directory)
     protected = {Path(p).resolve() for p in (keep or [])}
@@ -79,10 +79,10 @@ def clean_s3(S3_BUCKET: str,
              S3_ENDPOINT: str = None,
              S3_REGION: str = None) -> list[str]:
     """
-    Supprime du bucket les sorties périmées, une par variable étant gardée.
+    Delete the superseded outputs from the bucket, keeping one per variable.
 
     Returns:
-        list[str]: les clés supprimées.
+        list[str]: the deleted keys.
     """
     banner("clean")
 

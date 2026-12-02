@@ -20,16 +20,16 @@ _FILENAME = re.compile(
 
 def parse_filename(name: str) -> dict | None:
     """
-    Lit un nom de fichier NetCDF produit par le pipeline.
+    Read the name of a NetCDF file produced by the pipeline.
 
     Args:
-        name (str): nom de fichier seul, sans chemin.
-                    Ex: « T_QUOT_SIM2_19580801-20260901.nc »
+        name (str): file name alone, without its folder.
+                    E.g. "T_QUOT_SIM2_19580801-20260901.nc"
 
     Returns:
-        dict | None: clés « variable », « version », « first_day »,
-                     « last_day », ou None si le nom ne correspond pas.
-                     « version » vaut None pour un fichier au nommage cible.
+        dict | None: keys "variable", "version", "first_day" and "last_day",
+                     or None if the name does not match. "version" is None
+                     on a file of the target naming.
     """
     match = _FILENAME.match(name)
     if not match:
@@ -39,14 +39,14 @@ def parse_filename(name: str) -> dict | None:
 
 def build_filename(variable: str, first_day: str, last_day: str) -> str:
     """
-    Construit le nom d'un fichier de sortie, au nommage cible.
+    Build the name of an output file, in the target naming.
 
     Args:
-        variable (str):   nom de la variable Météo-France. Ex: « TINF_H »
-        first_day (str): première date de la chronique, en AAAAMMJJ.
-        last_day (str):   dernière date de la chronique, en AAAAMMJJ.
+        variable (str):  Météo-France variable name. E.g. "TINF_H"
+        first_day (str): first day of the record, as YYYYMMDD.
+        last_day (str):  last day of the record, as YYYYMMDD.
 
     Returns:
-        str: ex. « TINF_H_QUOT_SIM2_19580801-20260901.nc »
+        str: e.g. "TINF_H_QUOT_SIM2_19580801-20260901.nc"
     """
     return f"{variable}_QUOT_SIM2_{first_day}-{last_day}.nc"

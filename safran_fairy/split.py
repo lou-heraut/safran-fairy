@@ -24,17 +24,17 @@ CHUNK_SIZE = 500_000
 def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
                chunk_size: int = CHUNK_SIZE) -> list[Path]:
     """
-    Découpe un CSV en un fichier Parquet par variable.
+    Cut one CSV into one Parquet file per variable.
 
     Args:
-        input_file (str | Path):        CSV décompressé à découper.
-        SPLIT_DIR (str | Path):         dossier de sortie, créé si absent.
-        variables (list[str], optional): variables à extraire. Si None, toutes.
-                                        Sert à alléger un essai sur une seule.
-        chunk_size (int):               nombre de lignes lues à la fois.
+        input_file (str | Path):         expanded CSV to cut.
+        SPLIT_DIR (str | Path):          output folder, created if missing.
+        variables (list[str], optional): variables to extract. If None, all
+                                         of them. Lightens a trial on one.
+        chunk_size (int):                number of rows read at a time.
 
     Returns:
-        list[Path]: les fichiers Parquet écrits.
+        list[Path]: the Parquet files written.
     """
     input_file = Path(input_file)
     SPLIT_DIR = Path(SPLIT_DIR)
@@ -79,17 +79,18 @@ def split(RAW_DIR, SPLIT_DIR, decompressed_files=None,
           variables: list[str] | None = None,
           verbose: bool = True) -> list[Path]:
     """
-    Découpe les CSV bruts en fichiers Parquet, un par variable et par fichier source.
+    Cut the raw CSV into Parquet files, one per variable and per source file.
 
     Args:
-        RAW_DIR (str | Path):           dossier des CSV décompressés.
-        SPLIT_DIR (str | Path):         dossier de sortie, créé si absent.
-        decompressed_files (list[Path], optional): CSV à traiter. Si None, tous
-                                                   les *.csv de RAW_DIR.
-        variables (list[str], optional): variables à extraire. Si None, toutes.
+        RAW_DIR (str | Path):            folder of the expanded CSV.
+        SPLIT_DIR (str | Path):          output folder, created if missing.
+        decompressed_files (list[Path], optional): CSV to cut. If None, every
+                                                   *.csv of RAW_DIR.
+        variables (list[str], optional): variables to extract. If None, all
+                                         of them.
 
     Returns:
-        list[Path]: à plat, tous les fichiers Parquet écrits.
+        list[Path]: every Parquet file written, in a flat list.
     """
     Path(SPLIT_DIR).mkdir(parents=True, exist_ok=True)
     if decompressed_files is None:

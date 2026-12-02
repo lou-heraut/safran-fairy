@@ -12,9 +12,9 @@ consolidated upstream, never overrides a day a yearly file already covers: it
 only extends past the last one. When Météo-France refreshes a year, the
 provisional days it had supplied are replaced on their own.
 
-Everything goes through a single « ncrcat », never « ncrcat -A », which writes a
-reversed attribute name with NCO 5.2.1, and always with « --no_cll_mth », which
-turns off an annotation NCO 5.0.6 adds on its own. See CLAUDE.md.
+Everything goes through a single "ncrcat", never "ncrcat -A", which writes a
+reversed attribute name with NCO 5.2.1, and always with "--no_cll_mth", which
+turns off an annotation NCO 5.0.6 adds on its own. See dev/decisions.md.
 """
 
 from __future__ import annotations
@@ -40,11 +40,11 @@ _ROLLING = re.compile(r"^(?P<variable>[A-Za-z0-9_]+)_QUOT_SIM2_latest\.nc$")
 
 
 # Every call goes through this list, so that the flag can never be forgotten on
-# one of them. « --no_cll_mth » turns off the annotation NCO adds on its own:
-# with 5.0.6 a plain concatenation appends « time: mean » to cell_methods and
+# one of them. "--no_cll_mth" turns off the annotation NCO adds on its own:
+# with 5.0.6 a plain concatenation appends "time: mean" to cell_methods and
 # puts one on the time coordinate, which is false twice over, ncrcat averaging
 # nothing. NCO 5.2.1 does not do it, so the defect depends on the machine. See
-# CLAUDE.md.
+# dev/decisions.md.
 NCRCAT = ["ncrcat", "-h", "-O", "--no_cll_mth"]
 
 
@@ -58,10 +58,10 @@ def _run(command: list[str]) -> None:
 
 def inventory(CONVERT_DIR) -> dict[str, dict]:
     """
-    Range le cache converti par variable.
+    Sort the converted cache by variable.
 
     Returns:
-        dict: {variable: {"years": {année: Path}, "rolling": Path | None}}
+        dict: {variable: {"years": {year: Path}, "rolling": Path | None}}
     """
     found: dict[str, dict] = {}
     for path in sorted(Path(CONVERT_DIR).glob("*.nc")):
@@ -129,15 +129,15 @@ def _rolling_tail(rolling: Path, after: pd.Timestamp, work_dir: Path) -> Path | 
 
 def _sweep(OUTPUT_DIR: Path) -> list[Path]:
     """
-    Retire ce qu'un assemblage interrompu a laissé derrière lui.
+    Remove what an interrupted assembly left behind.
 
-    Trois traces possibles, selon l'endroit où le run s'est arrêté : la queue
-    du glissant, le fichier temporaire de ncrcat, et la sortie sous son nom
-    provisoire. Aucune n'est ramassée par clean_local, dont la règle porte sur
-    des noms de sortie valides, et la première suffit à faire échouer un
-    contrôle du dossier entier sur « nom de fichier non conforme ».
+    Three traces are possible, depending on where the run stopped: the tail of
+    the rolling window, the temporary file of ncrcat, and the output under its
+    provisional name. None is picked up by clean_local, whose rule is about
+    valid output names, and the first one is enough to make a check of the
+    whole folder fail on "nom de fichier non conforme".
 
-    C'est rare, mais rien d'autre ne le fait, et le coût est trois globs.
+    It is rare, but nothing else does it, and it costs three globs.
     """
     leftovers = [p for pattern in ("*_tail.nc", "*_QUOT_SIM2_tmp.nc", "*.ncrcat.tmp")
                  for p in OUTPUT_DIR.glob(pattern)]
@@ -167,10 +167,10 @@ def _up_to_date(target: Path, inputs: list[Path]) -> bool:
 def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
                    force: bool = False) -> Path:
     """
-    Construit le fichier de sortie d'une variable et rend son chemin.
+    Build the output file of one variable and return its path.
 
-    Le fichier est écrit sous un nom temporaire puis renommé avec sa couverture
-    réelle, lue dans le résultat et non déduite des entrées.
+    The file is written under a temporary name, then renamed after its real
+    coverage, read from the result rather than deduced from the inputs.
     """
     years = entry["years"]
     if not years:
@@ -217,17 +217,18 @@ def build_variable(variable: str, entry: dict, OUTPUT_DIR: Path,
 def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
           force: bool = False) -> list[Path]:
     """
-    Assemble une chronique continue par variable depuis le cache annuel.
+    Assemble one continuous record per variable from the yearly cache.
 
     Args:
-        CONVERT_DIR (str | Path):        cache des NetCDF par variable et par année.
-        OUTPUT_DIR (str | Path):         dossier de sortie, créé si absent.
-        variables (list[str], optional): variables à assembler. Si None, toutes
-                                         celles présentes dans le cache.
-        force (bool): réassembler même si la sortie est déjà à jour.
+        CONVERT_DIR (str | Path):        cache of NetCDF per variable and year.
+        OUTPUT_DIR (str | Path):         output folder, created if missing.
+        variables (list[str], optional): variables to assemble. If None, every
+                                         one present in the cache.
+        force (bool):                    assemble again even an output that is
+                                         up to date.
 
     Returns:
-        list[Path]: les fichiers assemblés, un par variable.
+        list[Path]: the assembled files, one per variable.
     """
     banner("build")
 

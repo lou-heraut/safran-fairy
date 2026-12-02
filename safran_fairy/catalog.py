@@ -65,11 +65,11 @@ def fmt_date(yyyymmdd: str) -> str:
 
 def multihash_sha256(path: Path) -> str:
     """
-    Empreinte au format multihash attendu par l'extension « file ».
+    Checksum in the multihash format the "file" extension expects.
 
-    Le préfixe « 1220 » se lit 0x12 pour sha2-256 et 0x20 pour 32 octets : la
-    chaîne dit d'elle-même quel algorithme la produit, de sorte que celui qui
-    vérifie n'a pas à le deviner.
+    The "1220" prefix reads 0x12 for sha2-256 and 0x20 for 32 bytes: the
+    string tells by itself which algorithm produced it, so that whoever
+    checks it does not have to guess.
     """
     digest = hashlib.sha256()
     with open(path, "rb") as f:
@@ -79,7 +79,7 @@ def multihash_sha256(path: Path) -> str:
 
 
 def cube_dimensions(x, y, first_day: str, last_day: str) -> dict:
-    """Forme et étendue du cube, pour qui n'a pas téléchargé le fichier."""
+    """Shape and extent of the cube, for whoever has not downloaded the file."""
     return {
         "time": {"type": "temporal",
                  "extent": [fmt_date(first_day), fmt_date(last_day)],
@@ -95,18 +95,18 @@ def cube_dimensions(x, y, first_day: str, last_day: str) -> dict:
 
 def bbox_wgs84(x, y, step: int = STEP) -> list[float]:
     """
-    L'emprise du raster en WGS 84, calculée sur la grille de référence.
+    The extent of the raster in WGS 84, computed on the reference grid.
 
-    La valeur était figée dans le code, et c'était celle de la France
-    continentale : elle s'arrêtait à 8,18 est et 42,35 nord, laissant dehors
-    toute la Corse, dont le point le plus au sud est à 41,34 nord et 9,15 est,
-    et l'est du domaine alpin, qui va jusqu'à 10,04 est. Le même piège que
-    « SIM2.shp », qui n'a que 8 813 des 9 892 points, Corse absente.
+    The value used to be frozen in the code, and it was that of continental
+    France: it stopped at 8.18 east and 42.35 north, leaving out the whole of
+    Corsica, whose southernmost point is at 41.34 north and 9.15 east, and the
+    east of the alpine domain, which reaches 10.04 east. The same trap as
+    "SIM2.shp", which has only 8 813 of the 9 892 points, Corsica missing.
 
-    Les bornes portent sur les bords de maille et non sur les centres, une
-    demi-maille plus loin de chaque côté, l'emprise décrivant le raster publié.
-    Le contour est densifié parce que la projection conique courbe les bords :
-    les quatre coins seuls placent le nord 0,24 degré trop bas.
+    The bounds are on the cell edges and not on the centres, half a cell
+    further on each side, since the extent describes the published raster.
+    The outline is densified because the conic projection bends the edges:
+    the four corners alone put the north 0.24 degree too low.
     """
     half = step / 2
     x0, x1 = float(min(x)) - half, float(max(x)) + half
@@ -123,7 +123,7 @@ def bbox_wgs84(x, y, step: int = STEP) -> list[float]:
 
 
 def build_item(variable, remote, meta, x, y, collection_id, urls) -> dict:
-    """Un item, décrivant un fichier NetCDF publié."""
+    """An item, describing one published NetCDF file."""
     item_id = (f"{variable}_SIM2_{remote['version']}" if remote["version"]
                else f"{variable}_SIM2")
     bbox = bbox_wgs84(x, y)
@@ -195,7 +195,7 @@ def build_item(variable, remote, meta, x, y, collection_id, urls) -> dict:
 
 def build_collection(items, variables_meta, collection_id, urls, interval,
                      bbox) -> dict:
-    """La collection, qui résume ce que ses items contiennent."""
+    """The collection, which sums up what its items hold."""
     return {
         "type": "Collection",
         "stac_version": STAC_VERSION,
@@ -244,11 +244,11 @@ def build_collection(items, variables_meta, collection_id, urls, interval,
 
 def build_root_catalog(catalog_id, urls, collection_title, existing=None) -> dict:
     """
-    Le catalogue racine du bucket, point d'entrée de tout le reste.
+    The root catalogue of the bucket, entry point to everything else.
 
-    Les liens « child » qui ne sont pas les nôtres sont conservés tels quels :
-    le bucket n'héberge aujourd'hui que ce jeu, mais s'il en accueillait un
-    autre, le regénérer d'ici ne doit pas l'effacer.
+    The "child" links that are not ours are kept as they are: the bucket only
+    hosts this dataset today, but should it host another, regenerating the
+    root from here must not erase it.
     """
     others = [l for l in (existing or {}).get("links", [])
               if l.get("rel") == "child" and l.get("href") != urls["collection"]]
@@ -271,7 +271,7 @@ def build_root_catalog(catalog_id, urls, collection_title, existing=None) -> dic
 
 
 def read_root_catalog(s3, S3_BUCKET):
-    """Le catalogue racine en ligne, ou None s'il n'existe pas encore."""
+    """The root catalogue online, or None if it does not exist yet."""
     try:
         return json.loads(
             s3.get_object(Bucket=S3_BUCKET, Key="stac-data/catalog.json")["Body"].read())
@@ -290,19 +290,19 @@ def generate_stac_catalog(CATALOG_DIR,
                           S3_ENDPOINT: str = None,
                           S3_REGION: str = None) -> list:
     """
-    Génère le catalogue STAC décrivant ce qui est publié sur le bucket.
+    Generate the STAC catalogue describing what is published on the bucket.
 
     Args:
-        CATALOG_DIR (str | Path):      dossier de sortie du catalogue.
-        S3_PREFIX (str):               préfixe des données sur le bucket.
-        METADATA_VARIABLES_FILE (str): table des variables.
-        METADATA_GRID_FILE (str):      grille de référence, pour les dimensions du cube.
-        OUTPUT_DIR (str, optional):    dossier des sorties locales. Quand un fichier
-                                       du bucket s'y retrouve à l'identique, son
-                                       empreinte est calculée et publiée.
+        CATALOG_DIR (str | Path):      output folder of the catalogue.
+        S3_PREFIX (str):               prefix of the data on the bucket.
+        METADATA_VARIABLES_FILE (str): table of the variables.
+        METADATA_GRID_FILE (str):      reference grid, for the cube dimensions.
+        OUTPUT_DIR (str, optional):    folder of the local outputs. When a file
+                                       of the bucket is found there, identical,
+                                       its checksum is computed and published.
 
     Returns:
-        list[Path]: les fichiers JSON écrits.
+        list[Path]: the JSON files written.
     """
     banner("catalog")
     phase("CATALOGUE STAC")
@@ -318,8 +318,8 @@ def generate_stac_catalog(CATALOG_DIR,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT, region_name=S3_REGION)
 
-    # Le plus récent par (variable, version) : les deux nommages coexistent
-    # tant que les fichiers hérités n'ont pas été retirés du bucket.
+    # The newest per (variable, version): both namings coexist for as long as
+    # the legacy files have not been removed from the bucket.
     newest = {}
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=S3_BUCKET,
                                                              Prefix=S3_PREFIX):
@@ -340,7 +340,7 @@ def generate_stac_catalog(CATALOG_DIR,
         line("⚠️  aucun fichier reconnu sur le bucket")
         return []
 
-    # Empreinte calculée sur la copie locale, quand elle correspond à l'octet près.
+    # Checksum computed on the local copy, when it matches to the byte.
     if OUTPUT_DIR:
         for remote in newest.values():
             local = Path(OUTPUT_DIR) / remote["filename"]
@@ -353,10 +353,10 @@ def generate_stac_catalog(CATALOG_DIR,
                                index_col="variable").to_dict(orient="index")
     x, y = regular_axes(METADATA_GRID_FILE)
 
-    # Le tri porte sur une clé qui accepte les deux nommages : « version » vaut
-    # None sur le nommage cible, et sorted() sur les couples bruts compare alors
-    # None à « historical » dès que la même variable est présente sous les deux
-    # formes, ce qui est le cas tant que le bucket n'a pas été purgé.
+    # Sorted on a key that accepts both namings: "version" is None on the
+    # target naming, and sorted() on the raw pairs would then compare None with
+    # "historical" as soon as one variable is present under both forms, which
+    # is the case until the bucket has been purged.
     ordered = sorted(newest.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
     items = [build_item(variable, remote, var_meta.get(variable, {}),
                         x, y, collection_id, urls)
@@ -369,9 +369,8 @@ def generate_stac_catalog(CATALOG_DIR,
     root = build_root_catalog(S3_BUCKET, urls, collection["title"],
                               read_root_catalog(s3, S3_BUCKET))
 
-    # L'arborescence locale reproduit celle du bucket, de sorte que la
-    # publication soit une recopie et que ce qui traîne se repère au même
-    # endroit des deux côtés.
+    # The local tree mirrors the one on the bucket, so that publishing is a
+    # plain copy and anything left over shows at the same place on both sides.
     catalog_dir = Path(CATALOG_DIR)
     items_dir = catalog_dir / dataset / "items"
     items_dir.mkdir(parents=True, exist_ok=True)

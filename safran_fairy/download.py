@@ -66,7 +66,7 @@ def has_changed(resource: Resource, state: dict, DOWNLOAD_DIR) -> bool:
 
 def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
     """
-    Fetch one resource. Writes to a « .part » file renamed once complete, so
+    Fetch one resource. Writes to a ".part" file renamed once complete, so
     that an interrupted run never leaves behind a file that looks whole.
     """
     path = local_path(resource, DOWNLOAD_DIR)
@@ -85,8 +85,8 @@ def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
                     continue
                 f.write(chunk)
                 written += len(chunk)
-                # Une progression animée n'a de sens que sur un terminal :
-                # dans un journal, le retour chariot empile au lieu d'effacer.
+                # Animated progress only makes sense on a terminal: in a log,
+                # the carriage return piles lines up instead of erasing.
                 if expected and animated:
                     print(f"   {resource.filename} {written / expected * 100:5.1f} %",
                           end="\r", flush=True)
@@ -116,15 +116,15 @@ def download_file(resource: Resource, DOWNLOAD_DIR) -> dict | None:
 
 def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
     """
-    Supprime les fichiers locaux que l'amont ne publie plus.
+    Delete the local files that upstream no longer publishes.
 
-    Le dossier est un miroir du dépôt distant : un fichier qui n'y correspond
-    plus n'a aucune chance d'être relu, et sans cela il s'accumule à chaque
-    recomposition. Le découpage par décennie de juillet 2026 avait ainsi laissé
-    8,4 Go inertes.
+    The folder mirrors the remote dataset: a file that no longer matches it
+    will never be read again, and without this it piles up at every
+    recomposition. The split by decade of July 2026 had left 8.4 GB behind
+    that way.
 
-    N'est appelée qu'après le contrôle d'inventaire : si l'amont renvoyait une
-    liste incomplète, on refuserait de continuer bien avant d'arriver ici.
+    Only called after the inventory check: had upstream returned an
+    incomplete list, the run would have stopped well before reaching this.
     """
     expected = {r.filename for r in resources}
     orphans = [f for f in Path(DOWNLOAD_DIR).glob("*")
@@ -144,24 +144,25 @@ def remove_orphans(resources: list[Resource], DOWNLOAD_DIR) -> list[Path]:
 def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
              resources: list[Resource] | None = None) -> list[Resource]:
     """
-    Synchronise le miroir local du jeu de données amont.
+    Bring the local mirror of the upstream dataset up to date.
 
     Args:
-        STATE_FILE (str | Path):   fichier JSON de suivi, créé au premier appel.
-        DOWNLOAD_DIR (str | Path): dossier de destination, créé si absent.
-        METEO_BASE_URL (str):      racine de l'API data.gouv.fr.
-        METEO_DATASET_ID (str):    identifiant du jeu de données.
-        resources (list[Resource], optional): inventaire déjà lu. Sinon
-                                              l'API est interrogée.
+        STATE_FILE (str | Path):   JSON record of past downloads, created on
+                                   the first call.
+        DOWNLOAD_DIR (str | Path): destination folder, created if missing.
+        METEO_BASE_URL (str):      root of the data.gouv.fr API.
+        METEO_DATASET_ID (str):    identifier of the dataset.
+        resources (list[Resource], optional): inventory already read. The API
+                                              is queried otherwise.
 
     Returns:
-        list[Resource]: les ressources de données effectivement téléchargées,
-                        années puis glissant. Liste vide si tout est à jour.
+        list[Resource]: the data resources actually downloaded, years then
+                        the rolling window. Empty if everything was up to date.
 
     Raises:
-        RuntimeError: si l'inventaire amont ne ressemble plus à ce qui est
-                      attendu. Mieux vaut s'arrêter que produire une chronique
-                      tronquée en silence.
+        RuntimeError: if the upstream inventory no longer looks as expected.
+                      Stopping is better than quietly producing a truncated
+                      record.
     """
     banner("download")
 

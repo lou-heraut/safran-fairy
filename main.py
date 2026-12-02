@@ -24,11 +24,11 @@ from dotenv import load_dotenv
 
 def load_config(config_file):
     """
-    Charge la configuration, et refuse une configuration en retard sur le gabarit.
+    Load the configuration, and refuse one that lags behind the template.
 
-    `config.json` n'est pas versionné, donc une mise à jour du dépôt ne le met
-    pas à jour : une clé ajoutée au code se traduisait par une KeyError nue au
-    démarrage, sans dire ni laquelle ni où la prendre.
+    `config.json` is not under version control, so updating the repository
+    does not update it: a key added to the code used to end in a bare KeyError
+    at start up, saying neither which key nor where to find it.
     """
     with open(config_file) as f:
         config = json.load(f)
@@ -166,17 +166,17 @@ def main() -> None:
 
     chained = args.decompress and args.split and args.convert
     if chained:
-        # Toutes les sources, jamais seulement celles qu'on vient de télécharger :
-        # le cache peut être incomplet pour d'autres raisons, un run interrompu
-        # ou un dossier vidé à la main, et rien ne le rattraperait. La règle de
-        # saut par fichier rend ce parcours quasi gratuit, quelques stat().
+        # Every source, never only the ones just downloaded: the cache can be
+        # incomplete for other reasons, an interrupted run or a folder emptied
+        # by hand, and nothing would catch up with it. The per file skip rule
+        # makes this walk almost free, a few stat() calls.
         csv_files = sorted(f for f in Path(DOWNLOAD_DIR).glob("*.csv.gz")
                            if is_data_filename(f.name))
         process(csv_files, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
                 METADATA_VARIABLES_FILE, METADATA_GRID_FILE=METADATA_GRID_FILE,
                 variables=variables)
     else:
-        # Étapes lancées séparément : comportement inchangé, pour déboguer.
+        # Steps run one by one, for debugging.
         if args.decompress:
             csv_files = decompress(DOWNLOAD_DIR, RAW_DIR, csv_files)
         if args.split:
@@ -234,9 +234,9 @@ def main() -> None:
             OUTPUT_DIR=OUTPUT_DIR,
             **S3_CREDENTIALS)
 
-        # Le catalogue non plus ne part pas sans avoir été relu : des items
-        # invalides sont restés en ligne des mois, et une emprise fausse un
-        # mois, faute de ce contrôle.
+        # The catalogue does not go out unchecked either: for lack of this
+        # check, invalid items stayed online for months, and a wrong extent
+        # for a month.
         if check_catalog(stac_files,
                          METADATA_VARIABLES_FILE=METADATA_VARIABLES_FILE,
                          METADATA_GRID_FILE=METADATA_GRID_FILE):
@@ -247,9 +247,9 @@ def main() -> None:
         upload_s3(local_paths=stac_files, S3_BUCKET=S3_BUCKET,
                   s3_paths=s3_paths, S3_PREFIX=prefix, **S3_CREDENTIALS)
 
-        # Le catalogue en ligne doit être exactement celui qu'on vient d'écrire :
-        # l'ancienne arborescence par variable laisserait sinon des collections
-        # et des items orphelins, que rien ne référencerait plus.
+        # The catalogue online must be exactly the one just written: otherwise
+        # the former per variable tree would leave orphan collections and
+        # items behind, referenced by nothing.
         expected = {f"{prefix}/{p}" for p in s3_paths}
         stale = [k for k in list_s3_files(S3_BUCKET, S3_PREFIX=prefix + "/",
                                           **S3_CREDENTIALS)

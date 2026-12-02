@@ -19,7 +19,7 @@ from .report import banner, human_size, line, phase, summary
 
 # Storage layout of the produced NetCDF, in (time, y, x). The spatial tile is
 # what matters: with 16 x 16 tiles a basin average over the whole record costs
-# 0,17 s instead of 8,70 s. The time depth barely changes those reads, and a
+# 0.17 s instead of 8.70 s. The time depth barely changes those reads, and a
 # small one keeps map reads fast, so it is fixed rather than derived from the
 # file length: that way the layout of the assembled file does not depend on
 # which yearly file comes first. Measured, see dev/decisions.md.
@@ -34,15 +34,15 @@ REFERENCES = ("https://www.data.gouv.fr/datasets/6569b27598256cc583c917a7 ; "
 
 def read_grid(METADATA_GRID_FILE):
     """
-    Lit la grille de référence fournie par Météo-France.
+    Read the reference grid supplied by Météo-France.
 
     Returns:
-        pandas.DataFrame: indexé par (y, x) en mètres, colonnes « lat » et « lon ».
+        pandas.DataFrame: indexed by (y, x) in metres, columns "lat" and "lon".
 
     Notes:
-        - Le fichier est en point-virgule et en virgule décimale.
-        - Les coordonnées sont recopiées telles quelles, jamais reprojetées :
-          c'est le producteur qui les donne.
+        - The file uses semicolons and decimal commas.
+        - The coordinates are copied as they are, never reprojected: they are
+          the producer's.
     """
     grid = pd.read_csv(METADATA_GRID_FILE, sep=";", decimal=",")
     grid = grid.rename(columns={"LAMBX (hm)": "x", "LAMBY (hm)": "y",
@@ -54,14 +54,14 @@ def read_grid(METADATA_GRID_FILE):
 
 def regular_axes(METADATA_GRID_FILE):
     """
-    Les axes x et y complets de la grille SAFRAN, au pas régulier de 8 km.
+    The complete x and y axes of the SAFRAN grid, at a regular 8 km step.
 
-    Les axes sont tirés de la grille de référence et non des données présentes :
-    une colonne du rectangle ne porte aucun point, et la reconstruire depuis les
-    données la ferait disparaître, rendant l'axe irrégulier. Mesuré : dans cet
-    état GDAL refuse de caler le fichier et le lit en coordonnées pixel. Cela
-    garantit aussi que tous les fichiers annuels partagent exactement la même
-    grille, ce dont ncrcat a besoin pour les concaténer.
+    The axes come from the reference grid, not from the data present: one
+    column of the rectangle holds no point, and rebuilding the axes from the
+    data would drop it, making the axis irregular. Measured: in that state GDAL
+    refuses to georeference the file and reads it in pixel coordinates. This
+    also guarantees that every yearly file shares exactly the same grid, which
+    ncrcat needs to concatenate them.
     """
     grid = read_grid(METADATA_GRID_FILE).reset_index()
     step = 8000
@@ -72,16 +72,16 @@ def regular_axes(METADATA_GRID_FILE):
 
 def add_lat_lon(ds, METADATA_GRID_FILE):
     """
-    Ajoute latitude et longitude comme variables auxiliaires bidimensionnelles.
+    Add latitude and longitude as two dimensional auxiliary variables.
 
-    Le fichier reste en Lambert II étendu ; ces deux tableaux s'ajoutent sans
-    rien remplacer, pour qu'un utilisateur puisse situer un point sans savoir
-    reprojeter. Coût mesuré : environ 150 Ko sur un fichier de 422 Mo.
+    The file stays in Lambert II étendu: these two arrays are added without
+    replacing anything, so that a user can place a point without knowing how
+    to reproject. Measured cost: about 150 kB on a 422 MB file.
 
-    Elles s'appellent « latitude » et « longitude » et non « lat » et « lon » :
-    le pilote netCDF de GDAL traite les noms courts comme des tableaux de
-    géolocalisation et abandonne alors la géotransformation, ce qui rend le
-    fichier illisible comme raster. Vérifié sur les deux formes.
+    They are named "latitude" and "longitude", not "lat" and "lon": the GDAL
+    netCDF driver takes the short names for geolocation arrays and then gives
+    up the geotransform, which makes the file unreadable as a raster. Checked
+    on both forms.
     """
     grid = read_grid(METADATA_GRID_FILE)
     shape = (ds.sizes["y"], ds.sizes["x"])
@@ -112,18 +112,18 @@ def add_lat_lon(ds, METADATA_GRID_FILE):
 
 def add_time_bounds(ds, bounds):
     """
-    Ajoute les bornes de la fenêtre d'agrégation quotidienne.
+    Add the bounds of the daily aggregation window.
 
     Args:
-        bornes (str): décalages en heures depuis minuit UTC du jour porté par la
-                      date, sous la forme « début:fin ». Ex: « 6:30 » pour
-                      ]06UTC-06UTC], « -6:18 » pour ]18UTC-18UTC].
+        bounds (str): offsets in hours from midnight UTC of the day the date
+                      carries, as "start:end". E.g. "6:30" for ]06UTC-06UTC],
+                      "-6:18" for ]18UTC-18UTC].
 
     Notes:
-        - Le sens de ]06UTC-06UTC] est établi sur les données, sur 53 241 jours
-          de fonte nivale ; celui de ]18UTC-18UTC] par corrélation. Voir
+        - The direction of ]06UTC-06UTC] was established on the data, over
+          53 241 days of snowmelt, that of ]18UTC-18UTC] by correlation. See
           dev/decisions.md.
-        - Rien n'est ajouté pour une valeur instantanée ou une fenêtre inconnue.
+        - Nothing is added for an instantaneous value or an unknown window.
     """
     start_hours, end_hours = (int(v) for v in bounds.split(":"))
     days = pd.DatetimeIndex(ds.time.values)
@@ -158,7 +158,7 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
               .to_xarray()
               .rename({'L2_Y': 'y', 'L2_X': 'x'}))
     
-    # Métadonnées globales
+    # Global metadata
     ds.attrs['Conventions'] = CONVENTIONS
     ds.attrs['title'] = f"SIM2 {var} : {var_title(var, metadata_variables)}"
     ds.attrs['history'] = (
@@ -172,7 +172,7 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
     ds.attrs['source'] = 'SAFRAN-ISBA-MODCOU (SIM2)'
     ds.attrs['institution'] = 'Météo-France'
     
-    # Métadonnées des coordonnées
+    # Coordinate metadata
     ds['x'].attrs = {
         'standard_name': 'projection_x_coordinate',
         'long_name': 'x coordinate of projection (Lambert II étendu)',
@@ -193,7 +193,7 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
         'axis': 'T'
     }
     
-    # Variable CRS
+    # CRS variable
     ds['crs'] = xr.DataArray(
         data=0,
         attrs={
@@ -206,22 +206,22 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
             'semi_major_axis': 6378249.2,
             'semi_minor_axis': 6356515.0,
             'inverse_flattening': 293.46602,
-            # WKT et non « EPSG:27572 » : GDAL lit ces deux attributs comme du
-            # WKT, et échouait sur « missing [ » devant une chaîne qui n'en est
-            # pas. Sans eux le fichier s'ouvre sans système de coordonnées, donc
-            # ne se superpose à rien dans un SIG. Le WKT vient de la base EPSG
-            # plutôt que d'être recopié, pour ne pas dériver.
+            # WKT and not "EPSG:27572": GDAL reads both attributes as WKT, and
+            # failed on "missing [" before a string that is not. Without them
+            # the file opens with no coordinate system, so it lines up with
+            # nothing in a GIS. The WKT comes from the EPSG database rather than
+            # being copied here, so that it cannot drift.
             'crs_wkt': CRS.from_epsg(EPSG).to_wkt(),
             'spatial_ref': CRS.from_epsg(EPSG).to_wkt(),
         }
     )
     
-    # Métadonnées de la variable depuis le CSV
+    # Variable metadata, from the CSV
     if var in metadata_variables.index:
         var_meta = metadata_variables.loc[var]
         ds[var].attrs['long_name'] = var_meta['description']
-        # "units" carries the udunits form, which CF requires: « °C » is not
-        # parseable, « degC » is. The human readable form stays in long_name.
+        # "units" carries the udunits form, which CF requires: "°C" is not
+        # parseable, "degC" is. The human readable form stays in long_name.
         ds[var].attrs['units'] = var_meta['unite_cf']
         for source, target in [('standard_name', 'standard_name'),
                                ('cell_methods', 'cell_methods')]:
@@ -236,8 +236,8 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
     
     if METADATA_GRID_FILE:
         x, y = regular_axes(METADATA_GRID_FILE)
-        # La grille vient de la référence : une colonne du rectangle ne porte
-        # aucun point, et la déduire des données la ferait disparaître.
+        # The grid comes from the reference: one column of the rectangle holds
+        # no point, and deducing it from the data would drop it.
         ds = ds.reindex(x=x, y=y)
         ds = add_lat_lon(ds, METADATA_GRID_FILE)
     if var in metadata_variables.index:
@@ -269,22 +269,20 @@ def convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
             splited_files=None, METADATA_GRID_FILE=None,
             verbose: bool = True):
     """
-    Convertit les fichiers Parquet en fichiers NetCDF géoréférencés.
+    Convert the Parquet files into georeferenced NetCDF files.
 
     Args:
-        SPLIT_DIR (str | Path):            Dossier contenant les fichiers Parquet.
-        CONVERT_DIR (str | Path):          Dossier de sortie pour les fichiers NetCDF.
-                                           Créé automatiquement s'il n'existe pas.
-        splited_files (list[Path], optional): Fichiers Parquet à convertir.
-                                              Si None, traite tous les *.parquet de SPLIT_DIR.
+        SPLIT_DIR (str | Path):   folder of the Parquet files.
+        CONVERT_DIR (str | Path): output folder, created if missing.
+        splited_files (list[Path], optional): Parquet files to convert. If
+                                              None, every *.parquet of SPLIT_DIR.
 
     Returns:
-        list[Path]: Chemins des fichiers NetCDF créés.
-                    Ex: [CONVERT_DIR/T_QUOT_SIM2_1958-1959.nc, ...]
+        list[Path]: the NetCDF files written, e.g. CONVERT_DIR/T_QUOT_SIM2_1958.nc
 
     Notes:
-        - CRS : EPSG:27572 (Lambert II étendu).
-        - Compression : zlib niveau 4, variables en float32, time en float64.
+        - CRS: EPSG:27572 (Lambert II étendu).
+        - Compression: zlib level 4, variables in float32, time in float64.
     """
         
     SPLIT_DIR = Path(SPLIT_DIR)

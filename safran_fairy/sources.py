@@ -53,11 +53,11 @@ def _classify(filename: str) -> tuple[str, int | None]:
 
 def is_data_filename(name: str) -> bool:
     """
-    Dit si un nom de fichier est une source de données du format courant.
+    Whether a file name is a data source of the current layout.
 
-    Les fichiers de l'ancien découpage par décennie ne sont plus servis en
-    amont : le téléchargement les retire du disque (remove_orphans), et ce
-    test les tient à l'écart de la chaîne tant qu'il ne l'a pas fait.
+    The files of the former split by decade are no longer served upstream:
+    downloading removes them from the disk (remove_orphans), and this test
+    keeps them out of the chain until it has.
     """
     return _classify(name)[0] in ("year", "rolling")
 
@@ -87,15 +87,15 @@ def to_resource(raw: dict) -> Resource:
 
 def list_resources(METEO_BASE_URL: str, METEO_DATASET_ID: str) -> list[Resource]:
     """
-    Interroge l'API data.gouv.fr et rend les ressources du jeu, classées.
+    Query the data.gouv.fr API and return the resources of the dataset, sorted.
 
     Args:
-        METEO_BASE_URL (str):   racine de l'API data.gouv.fr.
-        METEO_DATASET_ID (str): identifiant du jeu de données.
+        METEO_BASE_URL (str):   root of the data.gouv.fr API.
+        METEO_DATASET_ID (str): identifier of the dataset.
 
     Returns:
-        list[Resource]: toutes les ressources, documents compris. Utiliser
-                        « kind » pour ne garder que les fichiers de données.
+        list[Resource]: every resource, documents included. Use "kind" to keep
+                        the data files only.
     """
     response = requests.get(METEO_BASE_URL + METEO_DATASET_ID + "/")
     response.raise_for_status()
@@ -103,14 +103,14 @@ def list_resources(METEO_BASE_URL: str, METEO_DATASET_ID: str) -> list[Resource]
 
 
 def data_resources(resources: list[Resource]) -> list[Resource]:
-    """Les fichiers de données seuls, années triées puis le glissant."""
+    """The data files alone, years in order, then the rolling window."""
     years = sorted((r for r in resources if r.kind == "year"), key=lambda r: r.year)
     rolling = [r for r in resources if r.kind == "rolling"]
     return years + rolling
 
 
 def describe(resources: list[Resource]) -> str:
-    """Une ligne de résumé, pour les journaux."""
+    """A one line summary, for the logs."""
     years = [r.year for r in resources if r.kind == "year"]
     rolling = sum(1 for r in resources if r.kind == "rolling")
     others = sum(1 for r in resources if r.kind == "other")
@@ -121,14 +121,14 @@ def describe(resources: list[Resource]) -> str:
 
 def check_inventory(resources: list[Resource]) -> list[str]:
     """
-    Contrôle que le dépôt amont a toujours la forme attendue.
+    Check that the upstream dataset still has the expected shape.
 
-    Sert de détecteur de changement de format : si Météo-France recompose à
-    nouveau le jeu, le pipeline doit s'en apercevoir et le dire, pas produire
-    silencieusement une chronique tronquée.
+    This is the detector of a change of layout: should Météo-France recompose
+    the dataset again, the pipeline must notice and say so, not quietly
+    produce a truncated record.
 
     Returns:
-        list[str]: les anomalies constatées. Liste vide si tout est conforme.
+        list[str]: the anomalies found. Empty if everything conforms.
     """
     problems = []
     years = sorted(r.year for r in resources if r.kind == "year")

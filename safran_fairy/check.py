@@ -30,7 +30,7 @@ from .tools import parse_filename
 
 # Measured on the sound files of the archive, not deduced from documentation.
 FIRST_DAY = pd.Timestamp("1958-08-01")  # first day of the SIM2 archive
-GRID_SHAPE = (134, 143)  # (y, x), grille complète : une colonne ne porte aucun point
+GRID_SHAPE = (134, 143)  # (y, x), full grid: one column holds no point
 GRID_POINTS = 9892       # cells of the SAFRAN domain inside that rectangle
 SAMPLED_STEPS = 6        # time steps read in full to inspect the grid
 
@@ -145,17 +145,17 @@ def _check_variable(ds: xr.Dataset, variable: str) -> list[str]:
     if reversed_names:
         problems.append(f"nom(s) d'attribut inversé(s) : {', '.join(reversed_names)}")
 
-    # « time: sum time: mean » déclare deux traitements pour la même dimension,
-    # donc n'en déclare aucun. NCO 5.0.6 écrivait cela tout seul en concaténant,
-    # sur 18 des 26 variables, celles dont l'étiquette n'était pas « time: mean ».
+    # "time: sum time: mean" declares two methods for the same dimension, hence
+    # none. NCO 5.0.6 wrote that on its own while concatenating, on 18 of the
+    # 26 variables, those whose label was not "time: mean".
     methods = re.findall(r"(\w+)\s*:", data.attrs.get("cell_methods", ""))
     repeated = sorted({name for name in methods if methods.count(name) > 1})
     if repeated:
         problems.append(f"« cell_methods » déclare plusieurs méthodes pour "
                         f"{', '.join(repeated)} : {data.attrs['cell_methods']!r}")
 
-    # La même annotation en posait une sur la coordonnée temporelle, où CF n'en
-    # attend pas : cell_methods décrit une variable, jamais son axe.
+    # The same annotation put one on the time coordinate, where CF expects
+    # none: cell_methods describes a variable, never its axis.
     annotated = [name for name in ("time", "x", "y")
                  if name in ds.variables and "cell_methods" in ds[name].attrs]
     if annotated:
@@ -198,16 +198,16 @@ def check_file(path) -> list[str]:
 
 def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
     """
-    Contrôle structurel des fichiers NetCDF avant publication.
+    Structural check of the NetCDF files before publication.
 
     Args:
-        paths (list[Path], optional): fichiers à contrôler. Si None, tous les
-                                      *.nc de OUTPUT_DIR.
-        OUTPUT_DIR (str | Path, optional): dossier à parcourir si paths est None.
+        paths (list[Path], optional): files to check. If None, every *.nc of
+                                      OUTPUT_DIR.
+        OUTPUT_DIR (str | Path, optional): folder to walk if paths is None.
 
     Returns:
-        list[Path]: les fichiers qui ont échoué. Liste vide si tout est sain.
-                    L'appelant ne doit rien publier si elle ne l'est pas.
+        list[Path]: the files that failed, empty if all are sound. The caller
+                    must publish nothing unless it is empty.
     """
     banner("check")
 
@@ -237,33 +237,33 @@ def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
     return failed
 
 
-# ─── Le catalogue ────────────────────────────────────────────────────────────
+# ─── The catalogue ───────────────────────────────────────────────────────────
 #
-# Le pendant, pour les documents STAC, de ce que les fonctions ci dessus font
-# pour les NetCDF. Il n'existait pas, et deux défauts sont passés faute de lui :
-# des items invalides sur « 'collection' is a required property », en ligne des
-# mois durant sans que STAC Browser, tolérant, le montre ; et une emprise qui
-# laissait la Corse dehors, trouvée à l'œil sur une carte.
+# The counterpart, for the STAC documents, of what the functions above do for
+# the NetCDF files. It did not exist, and two defects got through for lack of
+# it: items invalid on "'collection' is a required property", online for months
+# without the tolerant STAC Browser showing it, and an extent that left Corsica
+# out, spotted by eye on a map.
 #
-# Le contrôle porte sur les fichiers écrits localement, avant l'envoi, et sur
-# les assets déjà en ligne qu'ils désignent.
+# The check covers the files written locally, before they are sent, and the
+# assets already online that they point to.
 
 
 def _stac_schema(path: Path) -> tuple[list[str], list[str]]:
     """
-    La conformité au schéma STAC, si « stac_valid » est installé.
+    Conformance to the STAC schema, when "stac_valid" is installed.
 
-    La dépendance est facultative, comme le dit pyproject.toml : son absence
-    retire ce contrôle et laisse tous les autres, elle ne fait échouer personne.
+    The dependency is optional, as pyproject.toml says: without it this check
+    is skipped and all the others still run, nothing fails.
 
-    Les schémas sont récupérés sur schemas.stacspec.org. Un document qui les
-    viole est refusé ; un schéma qu'on n'a pas pu atteindre ne prouve rien et
-    ne doit donc pas arrêter une publication, sans quoi la panne d'un service
-    tiers suffirait à interrompre le service.
+    The schemas are fetched from schemas.stacspec.org. A document that breaks
+    them is refused. A schema that could not be reached proves nothing and
+    must therefore not stop a publication, or an outage of a third party
+    service would be enough to stop this one.
 
     Returns:
-        tuple[list[str], list[str]]: les violations, puis ce qui n'a pas pu
-            être vérifié.
+        tuple[list[str], list[str]]: the violations, then what could not be
+            checked.
     """
     try:
         from stac_validator.stac_validator import StacValidate
@@ -291,11 +291,11 @@ def _stac_schema(path: Path) -> tuple[list[str], list[str]]:
 def _check_item(doc: dict, expected: set, grid_extent: tuple,
                 check_assets: bool) -> tuple[list[str], list[str]]:
     """
-    Un item : sa variable, son emprise, et le fichier qu'il désigne.
+    One item: its variable, its extent, and the file it points to.
 
     Returns:
-        tuple[list[str], list[str]]: ce qui interdit de publier, puis ce qui
-            mérite d'être dit sans l'interdire.
+        tuple[list[str], list[str]]: what forbids publishing, then what is
+            worth saying without forbidding it.
     """
     problems, warnings = [], []
 
@@ -307,8 +307,8 @@ def _check_item(doc: dict, expected: set, grid_extent: tuple,
     if not doc.get("collection"):
         problems.append("sans « collection », ce qui rend l'item invalide")
 
-    # L'emprise doit contenir toute la grille. Une bbox trop petite est passée
-    # inaperçue un mois : elle valait celle de la France continentale.
+    # The extent must contain the whole grid. A bbox too small went unnoticed
+    # for a month: it was that of continental France.
     bbox = doc.get("bbox")
     if not bbox or len(bbox) != 4:
         problems.append("sans emprise exploitable")
@@ -332,19 +332,18 @@ def _check_item(doc: dict, expected: set, grid_extent: tuple,
     if not assets:
         problems.append("sans asset, l'item ne mène à aucun fichier")
     for name, asset in assets.items():
-        # L'empreinte est calculée sur la copie locale du fichier, donc elle
-        # est toujours là quand le catalogue est fabriqué sur la machine qui
-        # publie. Qu'elle manque signale que ce n'est pas le cas, ou que la
-        # copie locale ne correspond plus à ce qui est en ligne : dans les deux
-        # cas quelque chose d'anormal, et rien ne doit partir.
+        # The checksum is computed on the local copy of the file, so it is
+        # always there when the catalogue is made on the machine that
+        # publishes. Its absence tells that this is not the case, or that the
+        # local copy no longer matches what is online: something abnormal
+        # either way, and nothing must go out.
         if "file:checksum" not in asset:
             problems.append(f"asset « {name} » sans empreinte")
         if not check_assets:
             continue
-        # Une panne de réseau ne dit rien du fichier : elle empêche seulement
-        # de le vérifier. La confondre avec un défaut ferait échouer un run de
-        # nuit sur un incident passager, alors que les données, elles, sont
-        # déjà en ligne.
+        # A network failure says nothing about the file: it only prevents
+        # checking it. Taking it for a defect would fail a night run on a
+        # passing incident, while the data themselves are already online.
         try:
             response = requests.head(asset["href"], timeout=30)
         except requests.RequestException as error:
@@ -362,7 +361,7 @@ def _check_item(doc: dict, expected: set, grid_extent: tuple,
 
 
 def _check_collection(doc: dict, expected: set) -> list[str]:
-    """Une collection : sa licence, et qu'il ne manque aucune variable."""
+    """A collection: its licence, and that no variable is missing."""
     problems = []
 
     items = [link for link in doc.get("links", []) if link.get("rel") == "item"]
@@ -370,8 +369,8 @@ def _check_collection(doc: dict, expected: set) -> list[str]:
         problems.append(f"{len(items)} item(s) pour {len(expected)} variable(s) "
                         f"attendue(s)")
 
-    # Les données ne sont pas sous la licence du code : le confondre serait une
-    # affirmation fausse sur des données qui ne nous appartiennent pas.
+    # The data are not under the licence of the code: confusing the two would
+    # be a false statement about data that do not belong to us.
     licenses = [link for link in doc.get("links", []) if link.get("rel") == "license"]
     if not licenses:
         problems.append("sans lien « license »")
@@ -385,19 +384,19 @@ def _check_collection(doc: dict, expected: set) -> list[str]:
 def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
                   METADATA_GRID_FILE=None, check_assets: bool = True) -> list[Path]:
     """
-    Contrôle les documents STAC avant leur publication.
+    Check the STAC documents before they are published.
 
     Args:
-        stac_files (list[Path]): les fichiers écrits par generate_stac_catalog.
-        METADATA_VARIABLES_FILE (str | Path, optional): pour savoir quelles
-            variables doivent être décrites, et lesquelles n'ont rien à y faire.
-        METADATA_GRID_FILE (str | Path, optional): grille de référence, pour
-            vérifier que l'emprise annoncée la couvre.
-        verifier_assets (bool): interroger le bucket pour chaque asset.
+        stac_files (list[Path]): the files written by generate_stac_catalog.
+        METADATA_VARIABLES_FILE (str | Path, optional): to know which variables
+            must be described, and which have no business there.
+        METADATA_GRID_FILE (str | Path, optional): reference grid, to check
+            that the announced extent covers it.
+        check_assets (bool): query the bucket for each asset.
 
     Returns:
-        list[Path]: les fichiers qui ont échoué. Liste vide si tout est sain.
-                    L'appelant ne doit rien publier si elle ne l'est pas.
+        list[Path]: the files that failed, empty if all are sound. The caller
+                    must publish nothing unless it is empty.
     """
     banner("check")
 

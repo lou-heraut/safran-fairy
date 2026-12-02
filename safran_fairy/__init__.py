@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Turn the Météo-France SIM2 reanalysis into one NetCDF per climate variable.
 
-Source: « Données changement climatique SIM quotidienne » on data.gouv.fr
+Source: "Données changement climatique SIM quotidienne" on data.gouv.fr
         https://www.data.gouv.fr/datasets/6569b27598256cc583c917a7
 
 Typical use:

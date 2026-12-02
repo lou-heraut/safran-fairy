@@ -71,12 +71,12 @@ def list_s3_files(S3_BUCKET: str,
                   S3_ENDPOINT: str = os.getenv("S3_ENDPOINT"),
                   S3_REGION: str = os.getenv("S3_REGION")):
     """
-    Liste les fichiers d'un bucket S3.
+    List the files of an S3 bucket.
 
-    Muette par défaut : dans la chaîne elle sert à calculer, et son appelant
-    rend compte de ce qu'il en fait. Elle imprimait une ligne par clé, soit
-    106 lignes sans horodatage au milieu de la publication du catalogue, pour
-    une liste que personne ne lit. « verbose » la garde utile en interactif.
+    Quiet by default: in the chain it serves a computation, and its caller
+    reports on what it does with it. It used to print one line per key, 106
+    lines without a timestamp in the middle of the catalogue upload, for a
+    list nobody reads. "verbose" keeps it useful interactively.
     """
     s3 = boto3.client('s3',
                       aws_access_key_id=S3_ACCESS_KEY,
@@ -106,27 +106,27 @@ def to_upload(local_paths: list,
               S3_ENDPOINT: str = None,
               S3_REGION: str = None) -> tuple:
     """
-    Départage les fichiers à envoyer de ceux que le bucket a déjà.
+    Separate the files to send from the ones the bucket already has.
 
-    La décision se prend en regardant le bucket, jamais le fait qu'on vienne ou
-    non de reconstruire : sinon un envoi ayant échoué la veille ne serait jamais
-    rattrapé, et l'assemblage sautant désormais ce qui est à jour, plus rien ne
-    le corrigerait.
+    The decision is made by looking at the bucket, never at whether the file
+    was just rebuilt: otherwise an upload that failed the day before would
+    never be caught up, and since assembling now skips what is up to date,
+    nothing else would fix it.
 
     Args:
-        local_paths (list[Path]): fichiers candidats à l'envoi.
+        local_paths (list[Path]): candidate files.
 
     Returns:
-        tuple[list[Path], list[Path]]: ceux à envoyer, ceux déjà à jour.
+        tuple[list[Path], list[Path]]: those to send, those already online.
 
     Notes:
-        - La comparaison porte sur la présence et la taille. L'ETag ne peut pas
-          servir : boto3 envoie ces fichiers en plusieurs parties, et l'ETag
-          n'est alors pas la somme MD5 du contenu.
-        - Deux contenus différents de taille rigoureusement identique passeraient
-          au travers. Sur des NetCDF compressés de plusieurs centaines de méga-
-          octets c'est hautement improbable, mais ce n'est pas une preuve : la
-          comparaison deviendra exacte quand le catalogue portera « file:checksum ».
+        - The comparison is on presence and size. The ETag cannot serve: boto3
+          sends these files in several parts, and the ETag is then not the
+          MD5 sum of the content.
+        - Two different contents of exactly the same size would slip through.
+          On compressed NetCDF files of several hundred megabytes this is
+          highly unlikely, but it is not a proof: the comparison can become
+          exact now that the catalogue carries "file:checksum".
     """
     s3 = boto3.client('s3',
                       aws_access_key_id=S3_ACCESS_KEY,
@@ -165,7 +165,7 @@ def upload_s3(local_paths: list,
               S3_SECRET_KEY: str = None,
               S3_ENDPOINT: str = None,
               S3_REGION: str = None) -> list:
-    """Upload une liste de fichiers sur S3."""
+    """Upload a list of files to S3."""
 
     s3 = boto3.client('s3',
                       aws_access_key_id=S3_ACCESS_KEY,
@@ -173,7 +173,7 @@ def upload_s3(local_paths: list,
                       endpoint_url=S3_ENDPOINT,
                       region_name=S3_REGION)
 
-    # Si pas de s3_paths, on utilise les local_paths
+    # Without s3_paths, the local paths serve as keys
     if s3_paths is None:
         s3_paths = local_paths
 
@@ -181,7 +181,6 @@ def upload_s3(local_paths: list,
 
     not_uploaded = []
     for i, (local_path, s3_path) in enumerate(zip(local_paths, s3_paths)):
-        # s3_key = f"{S3_PREFIX}/{s3_path}".lstrip("/")
         s3_key = "/".join([S3_PREFIX.strip("/"), str(s3_path).strip("/")])
         try:
             file_size = os.path.getsize(local_path) / (1024**2)
