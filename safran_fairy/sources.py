@@ -56,8 +56,8 @@ def is_data_filename(name: str) -> bool:
     Dit si un nom de fichier est une source de données du format courant.
 
     Les fichiers de l'ancien découpage par décennie ne sont plus servis en
-    amont et ne sont donc pas retéléchargeables : ils restent sur le disque
-    comme référence, et ce test les tient à l'écart de la chaîne.
+    amont : le téléchargement les retire du disque (remove_orphans), et ce
+    test les tient à l'écart de la chaîne tant qu'il ne l'a pas fait.
     """
     return _classify(name)[0] in ("year", "rolling")
 
