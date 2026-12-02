@@ -137,103 +137,103 @@ def add_time_bounds(ds, bounds):
 def var_title(var, metadata_variables):
     """Human readable name of a variable, falling back on its code."""
     if var in metadata_variables.index:
-        return str(metadata_variables.loc[var]['description'])
+        return str(metadata_variables.loc[var]["description"])
     return var
 
 
 def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
                   METADATA_GRID_FILE=None):
     metadata_variables = pd.read_csv(METADATA_VARIABLES_FILE,
-                                     index_col='variable')
-    
-    var = file.stem.split('_QUOT_SIM2')[0]
-    
+                                     index_col="variable")
+
+    var = file.stem.split("_QUOT_SIM2")[0]
+
     data = pd.read_parquet(file)
     data = data.rename(columns={"LAMBX": "L2_X", "LAMBY": "L2_Y", "DATE": "time"})
-    data['L2_X'] = data['L2_X'] * 100
-    data['L2_Y'] = data['L2_Y'] * 100
-    data['time'] = pd.to_datetime(data['time'], format='%Y%m%d')
-    
-    ds = (data.set_index(['time', 'L2_Y', 'L2_X'])
+    data["L2_X"] = data["L2_X"] * 100
+    data["L2_Y"] = data["L2_Y"] * 100
+    data["time"] = pd.to_datetime(data["time"], format="%Y%m%d")
+
+    ds = (data.set_index(["time", "L2_Y", "L2_X"])
               .to_xarray()
-              .rename({'L2_Y': 'y', 'L2_X': 'x'}))
-    
+              .rename({"L2_Y": "y", "L2_X": "x"}))
+
     # Global metadata
-    ds.attrs['Conventions'] = CONVENTIONS
-    ds.attrs['title'] = f"SIM2 {var} : {var_title(var, metadata_variables)}"
-    ds.attrs['history'] = (
+    ds.attrs["Conventions"] = CONVENTIONS
+    ds.attrs["title"] = f"SIM2 {var} : {var_title(var, metadata_variables)}"
+    ds.attrs["history"] = (
         f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} : produit par "
         f"safran-fairy depuis {file.name}")
-    ds.attrs['references'] = REFERENCES
-    ds.attrs['crs'] = f'EPSG:{EPSG}'
-    ds.attrs['grid_mapping_name'] = 'lambert_conformal_conic'
-    ds.attrs['spatial_resolution'] = '8 km (0.072°)'
-    ds.attrs['projection'] = 'Lambert II étendu'
-    ds.attrs['source'] = 'SAFRAN-ISBA-MODCOU (SIM2)'
-    ds.attrs['institution'] = 'Météo-France'
-    
+    ds.attrs["references"] = REFERENCES
+    ds.attrs["crs"] = f"EPSG:{EPSG}"
+    ds.attrs["grid_mapping_name"] = "lambert_conformal_conic"
+    ds.attrs["spatial_resolution"] = "8 km (0.072°)"
+    ds.attrs["projection"] = "Lambert II étendu"
+    ds.attrs["source"] = "SAFRAN-ISBA-MODCOU (SIM2)"
+    ds.attrs["institution"] = "Météo-France"
+
     # Coordinate metadata
-    ds['x'].attrs = {
-        'standard_name': 'projection_x_coordinate',
-        'long_name': 'x coordinate of projection (Lambert II étendu)',
-        'units': 'm',
-        'axis': 'X'
+    ds["x"].attrs = {
+        "standard_name": "projection_x_coordinate",
+        "long_name": "x coordinate of projection (Lambert II étendu)",
+        "units": "m",
+        "axis": "X"
     }
-    
-    ds['y'].attrs = {
-        'standard_name': 'projection_y_coordinate',
-        'long_name': 'y coordinate of projection (Lambert II étendu)',
-        'units': 'm',
-        'axis': 'Y'
+
+    ds["y"].attrs = {
+        "standard_name": "projection_y_coordinate",
+        "long_name": "y coordinate of projection (Lambert II étendu)",
+        "units": "m",
+        "axis": "Y"
     }
-    
-    ds['time'].attrs = {
-        'standard_name': 'time',
-        'long_name': 'time',
-        'axis': 'T'
+
+    ds["time"].attrs = {
+        "standard_name": "time",
+        "long_name": "time",
+        "axis": "T"
     }
-    
+
     # CRS variable
-    ds['crs'] = xr.DataArray(
+    ds["crs"] = xr.DataArray(
         data=0,
         attrs={
-            'grid_mapping_name': 'lambert_conformal_conic',
-            'longitude_of_central_meridian': 2.337229,
-            'latitude_of_projection_origin': 46.8,
-            'standard_parallel': [45.898919, 47.696014],
-            'false_easting': 600000.0,
-            'false_northing': 2200000.0,
-            'semi_major_axis': 6378249.2,
-            'semi_minor_axis': 6356515.0,
-            'inverse_flattening': 293.46602,
+            "grid_mapping_name": "lambert_conformal_conic",
+            "longitude_of_central_meridian": 2.337229,
+            "latitude_of_projection_origin": 46.8,
+            "standard_parallel": [45.898919, 47.696014],
+            "false_easting": 600000.0,
+            "false_northing": 2200000.0,
+            "semi_major_axis": 6378249.2,
+            "semi_minor_axis": 6356515.0,
+            "inverse_flattening": 293.46602,
             # WKT and not "EPSG:27572": GDAL reads both attributes as WKT, and
             # failed on "missing [" before a string that is not. Without them
             # the file opens with no coordinate system, so it lines up with
             # nothing in a GIS. The WKT comes from the EPSG database rather than
             # being copied here, so that it cannot drift.
-            'crs_wkt': CRS.from_epsg(EPSG).to_wkt(),
-            'spatial_ref': CRS.from_epsg(EPSG).to_wkt(),
+            "crs_wkt": CRS.from_epsg(EPSG).to_wkt(),
+            "spatial_ref": CRS.from_epsg(EPSG).to_wkt(),
         }
     )
-    
+
     # Variable metadata, from the CSV
     if var in metadata_variables.index:
         var_meta = metadata_variables.loc[var]
-        ds[var].attrs['long_name'] = var_meta['description']
+        ds[var].attrs["long_name"] = var_meta["description"]
         # "units" carries the udunits form, which CF requires: "°C" is not
         # parseable, "degC" is. The human readable form stays in long_name.
-        ds[var].attrs['units'] = var_meta['unite_cf']
-        for source, target in [('standard_name', 'standard_name'),
-                               ('cell_methods', 'cell_methods')]:
+        ds[var].attrs["units"] = var_meta["unite_cf"]
+        for source, target in [("standard_name", "standard_name"),
+                               ("cell_methods", "cell_methods")]:
             value = var_meta[source]
             if pd.notna(value) and str(value).strip():
                 ds[var].attrs[target] = str(value)
-        if pd.notna(var_meta['precision']):
-            ds[var].attrs['precision'] = var_meta['precision']
-        if pd.notna(var_meta['periode_agregation']):
-            ds[var].attrs['aggregation_period'] = var_meta['periode_agregation']
-        ds[var].attrs['grid_mapping'] = 'crs'
-    
+        if pd.notna(var_meta["precision"]):
+            ds[var].attrs["precision"] = var_meta["precision"]
+        if pd.notna(var_meta["periode_agregation"]):
+            ds[var].attrs["aggregation_period"] = var_meta["periode_agregation"]
+        ds[var].attrs["grid_mapping"] = "crs"
+
     if METADATA_GRID_FILE:
         x, y = regular_axes(METADATA_GRID_FILE)
         # The grid comes from the reference: one column of the rectangle holds
@@ -241,27 +241,27 @@ def create_netcdf(file, CONVERT_DIR, METADATA_VARIABLES_FILE,
         ds = ds.reindex(x=x, y=y)
         ds = add_lat_lon(ds, METADATA_GRID_FILE)
     if var in metadata_variables.index:
-        bounds = metadata_variables.loc[var]['bornes_h']
+        bounds = metadata_variables.loc[var]["bornes_h"]
         if pd.notna(bounds) and str(bounds).strip():
             ds = add_time_bounds(ds, str(bounds).strip())
 
-    output_file = CONVERT_DIR / file.with_suffix('.nc').name
+    output_file = CONVERT_DIR / file.with_suffix(".nc").name
     encoding = {
-        var: {'zlib': True, 'complevel': 4, 'dtype': 'float32',
-              'chunksizes': (min(TIME_CHUNK, ds.sizes['time']),
-                             min(SPACE_CHUNK, ds.sizes['y']),
-                             min(SPACE_CHUNK, ds.sizes['x']))},
-        'time': {'units': 'days since 1970-01-01 00:00:00',
-                 'calendar': 'standard', 'dtype': 'float64'},
-        'latitude': {'zlib': True, 'complevel': 4, 'dtype': 'float32'},
-        'longitude': {'zlib': True, 'complevel': 4, 'dtype': 'float32'},
+        var: {"zlib": True, "complevel": 4, "dtype": "float32",
+              "chunksizes": (min(TIME_CHUNK, ds.sizes["time"]),
+                             min(SPACE_CHUNK, ds.sizes["y"]),
+                             min(SPACE_CHUNK, ds.sizes["x"]))},
+        "time": {"units": "days since 1970-01-01 00:00:00",
+                 "calendar": "standard", "dtype": "float64"},
+        "latitude": {"zlib": True, "complevel": 4, "dtype": "float32"},
+        "longitude": {"zlib": True, "complevel": 4, "dtype": "float32"},
     }
-    if 'time_bnds' in ds:
-        encoding['time_bnds'] = {'units': 'days since 1970-01-01 00:00:00',
-                                 'calendar': 'standard', 'dtype': 'float64'}
+    if "time_bnds" in ds:
+        encoding["time_bnds"] = {"units": "days since 1970-01-01 00:00:00",
+                                 "calendar": "standard", "dtype": "float64"}
     encoding = {k: v for k, v in encoding.items() if k in ds.variables}
-    
-    ds.to_netcdf(output_file, encoding=encoding, unlimited_dims=['time'])
+
+    ds.to_netcdf(output_file, encoding=encoding, unlimited_dims=["time"])
     return output_file
 
 
@@ -284,7 +284,7 @@ def convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
         - CRS: EPSG:27572 (Lambert II étendu).
         - Compression: zlib level 4, variables in float32, time in float64.
     """
-        
+
     SPLIT_DIR = Path(SPLIT_DIR)
     CONVERT_DIR = Path(CONVERT_DIR)
     CONVERT_DIR.mkdir(parents=True, exist_ok=True)

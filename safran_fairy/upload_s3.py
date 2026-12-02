@@ -9,13 +9,12 @@ import boto3
 import mimetypes
 
 
-    
 def apply_s3_bucket_policy(S3_BUCKET: str,
                            S3_ACCESS_KEY: str = os.getenv("S3_ACCESS_KEY"),
                            S3_SECRET_KEY: str = os.getenv("S3_SECRET_KEY"),
                            S3_ENDPOINT: str = os.getenv("S3_ENDPOINT"),
                            S3_REGION: str = os.getenv("S3_REGION", "eu-west-1")):
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,
@@ -36,13 +35,13 @@ def apply_s3_bucket_policy(S3_BUCKET: str,
     except Exception as e:
         print(f"❌ Erreur : {str(e)}")
 
-        
+
 def apply_s3_bucket_cors(S3_BUCKET: str,
                          S3_ACCESS_KEY: str = os.getenv("S3_ACCESS_KEY"),
                          S3_SECRET_KEY: str = os.getenv("S3_SECRET_KEY"),
                          S3_ENDPOINT: str = os.getenv("S3_ENDPOINT"),
                          S3_REGION: str = os.getenv("S3_REGION", "eu-west-1")):
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,
@@ -60,8 +59,8 @@ def apply_s3_bucket_cors(S3_BUCKET: str,
         print(f"✅ CORS appliqué sur {S3_BUCKET}")
     except Exception as e:
         print(f"❌ Erreur : {str(e)}")
-        
-        
+
+
 def list_s3_files(S3_BUCKET: str,
                   S3_PREFIX: str = "",
                   extension: str = None,
@@ -78,20 +77,20 @@ def list_s3_files(S3_BUCKET: str,
     lines without a timestamp in the middle of the catalogue upload, for a
     list nobody reads. "verbose" keeps it useful interactively.
     """
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,
                       region_name=S3_REGION)
 
-    paginator = s3.get_paginator('list_objects_v2')
+    paginator = s3.get_paginator("list_objects_v2")
     files = []
     for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=S3_PREFIX):
-        for obj in page.get('Contents', []):
-            if extension is None or obj['Key'].endswith(extension):
-                files.append(obj['Key'])
+        for obj in page.get("Contents", []):
+            if extension is None or obj["Key"].endswith(extension):
+                files.append(obj["Key"])
                 if verbose:
-                    line(obj['Key'])
+                    line(obj["Key"])
 
     if verbose:
         summary({"objets": len(files), "préfixe": f"{S3_BUCKET}/{S3_PREFIX}"})
@@ -128,7 +127,7 @@ def to_upload(local_paths: list,
           highly unlikely, but it is not a proof: the comparison can become
           exact now that the catalogue carries "file:checksum".
     """
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,
@@ -136,10 +135,10 @@ def to_upload(local_paths: list,
 
     remote_sizes = {}
     prefix = S3_PREFIX.strip("/") + "/" if S3_PREFIX else ""
-    for page in s3.get_paginator('list_objects_v2').paginate(Bucket=S3_BUCKET,
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=S3_BUCKET,
                                                              Prefix=prefix):
-        for obj in page.get('Contents', []):
-            remote_sizes[Path(obj['Key']).name] = obj['Size']
+        for obj in page.get("Contents", []):
+            remote_sizes[Path(obj["Key"]).name] = obj["Size"]
 
     to_send, unchanged = [], []
     for path in local_paths:
@@ -167,7 +166,7 @@ def upload_s3(local_paths: list,
               S3_REGION: str = None) -> list:
     """Upload a list of files to S3."""
 
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,
@@ -187,7 +186,7 @@ def upload_s3(local_paths: list,
             start_time = time.time()
             s3.upload_file(
                 local_path, S3_BUCKET, s3_key,
-                ExtraArgs={'ContentType': get_content_type(local_path)}
+                ExtraArgs={"ContentType": get_content_type(local_path)}
             )
             elapsed = time.time() - start_time
             line(f"[{i+1}/{len(local_paths)}] {Path(s3_key).name:52s} "
@@ -205,7 +204,7 @@ def delete_s3_files(keys: list,
                     S3_SECRET_KEY: str = os.getenv("S3_SECRET_KEY"),
                     S3_ENDPOINT: str = os.getenv("S3_ENDPOINT"),
                     S3_REGION: str = os.getenv("S3_REGION", "eu-west-1")):
-    s3 = boto3.client('s3',
+    s3 = boto3.client("s3",
                       aws_access_key_id=S3_ACCESS_KEY,
                       aws_secret_access_key=S3_SECRET_KEY,
                       endpoint_url=S3_ENDPOINT,

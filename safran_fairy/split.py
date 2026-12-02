@@ -41,7 +41,6 @@ def split_file(input_file, SPLIT_DIR, variables: list[str] | None = None,
     SPLIT_DIR.mkdir(parents=True, exist_ok=True)
     base_name = input_file.stem
 
-
     header = pd.read_csv(input_file, sep=";", nrows=0)
     available = [c for c in header.columns if c not in ID_COLUMNS]
 
