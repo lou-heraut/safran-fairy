@@ -15,6 +15,7 @@ import json
 import pandas as pd
 import pytest
 
+import safran_fairy
 from safran_fairy.catalog import (bbox_wgs84, build_collection, build_item,
                                   build_root_catalog)
 from safran_fairy.check import check_catalog
@@ -79,6 +80,13 @@ def test_the_extent_covers_every_grid_point_corsica_included(grid_file):
 def test_a_generated_catalogue_passes(catalogue, variables_file, grid_file):
     assert len(catalogue) == 2 + len(pd.read_csv(variables_file))
     assert run_check(catalogue, variables_file, grid_file) == []
+
+
+
+def test_items_name_the_version_of_the_code(catalogue):
+    item = json.loads(catalogue["items/T_SIM2.json"].read_text())
+    assert (item["properties"]["processing:software"]
+            == {"safran-fairy": safran_fairy.__version__})
 
 
 DEFECTS = {

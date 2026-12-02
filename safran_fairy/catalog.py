@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 from pyproj import Transformer
 
+from . import __version__
 from .bucket import s3_objects
 from .convert import regular_axes
 from .report import banner, line, phase, summary
@@ -163,7 +164,7 @@ def build_item(variable, remote, meta, x, y, collection_id, urls) -> dict:
             "providers": PROVIDERS,
             "sci:doi": DOI,
             "sci:citation": CITATION,
-            "processing:software": {"safran-fairy": "en développement"},
+            "processing:software": {"safran-fairy": __version__},
             "processing:datetime": remote["created"],
             "processing:lineage": (
                 "Transposition sans altération des CSV quotidiens SIM2 publiés "

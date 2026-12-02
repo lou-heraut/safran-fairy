@@ -58,7 +58,10 @@ amont, l'assemblage, chaque défaut que le contrôle doit refuser, le catalogue
 et le garde-fou de publication. Des tests du côté bucket, contre un faux
 client : la décision d'envoi, la purge des versions périmées, la génération du
 catalogue. Un test qui refuse la syntaxe de f-string que seul Python 3.12 lit,
-puisque `pyproject.toml` accepte 3.10.
+puisque `pyproject.toml` accepte 3.10. Le numéro de version du code dans ce
+qu'il publie : l'attribut `history` de chaque fichier le cite, et le catalogue
+le porte dans `processing:software`, qui annonçait jusque-là « en
+développement ».
 
 ### Corrigé
 

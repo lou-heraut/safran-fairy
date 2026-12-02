@@ -29,6 +29,7 @@ import netCDF4
 import pandas as pd
 import xarray as xr
 
+from . import __version__
 from .report import Timer, banner, human_size, line, phase, summary
 
 from .tools import build_filename
@@ -99,7 +100,7 @@ def _stamp_provenance(path: Path, years: list[int], tail: Path | None) -> None:
         source += ", prolongés par la fenêtre glissante de 60 jours"
     with netCDF4.Dataset(path, "a") as ds:
         ds.setncattr("history", f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} : "
-                                f"assemblé par safran-fairy depuis les {source}")
+                                f"assemblé par safran-fairy {__version__} depuis les {source}")
         ds.setncattr("source_files", source)
 
 

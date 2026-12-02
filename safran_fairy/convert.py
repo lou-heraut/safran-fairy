@@ -14,6 +14,7 @@ import pandas as pd
 import xarray as xr
 from pyproj import CRS
 
+from . import __version__
 from .report import banner, human_size, line, phase, summary
 
 
@@ -171,7 +172,7 @@ def convert_file(parquet_file, convert_dir, variables_file, grid_file) -> Path:
     ds.attrs["title"] = f"SIM2 {var} : {var_title(var, metadata_variables)}"
     ds.attrs["history"] = (
         f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} : produit par "
-        f"safran-fairy depuis {parquet_file.name}")
+        f"safran-fairy {__version__} depuis {parquet_file.name}")
     ds.attrs["references"] = REFERENCES
     ds.attrs["crs"] = f"EPSG:{EPSG}"
     ds.attrs["grid_mapping_name"] = "lambert_conformal_conic"

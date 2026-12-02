@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
+import safran_fairy
 from safran_fairy.build import NCRCAT, build, inventory
 
 pytestmark = pytest.mark.skipif(shutil.which("ncrcat") is None,
@@ -72,6 +73,8 @@ def test_yearly_files_win_and_the_rolling_window_only_extends(cache, tmp_path):
     assert cell_methods == "time: mean"
     assert "cell_methods" not in time_attrs
     assert "fichiers annuels 1958 à 1959" in history
+    # Whoever downloads the file has only the file: it names the code that made it
+    assert f"safran-fairy {safran_fairy.__version__} " in history
     assert "fenêtre glissante" in history
 
 
