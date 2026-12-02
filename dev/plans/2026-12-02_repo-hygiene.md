@@ -41,9 +41,9 @@ construit à l'identique dans quatre fonctions.
 - [x] documentation à la disposition de la famille : `ROADMAP.md`,
       `CHANGELOG.md`, `dev/decisions.md`, le chantier de septembre rangé dans
       `dev/plans/`, `CLAUDE.md` ramené à ce qui ne se déduit pas du code.
-- [ ] `pyproject.toml` à la place de `requirements.txt`, avec une version
-      unique dans le code, reprise par `CITATION.cff`. Dépendances de
-      développement à part, `pytest` et `pyflakes`.
+- [x] `pyproject.toml` à la place de `requirements.txt`, avec une version
+      unique dans le code, que `CITATION.cff` reprendra à la première
+      version. Dépendances de développement à part, `pytest` et `pyflakes`.
 - [ ] tests des fonctions pures **avant** de toucher au code, pour qu'ils
       protègent la suite. `verifier_reprise.py` passe sous `pytest`, sauté
       quand les sources réelles ne sont pas sur le disque.

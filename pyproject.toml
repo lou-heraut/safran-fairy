@@ -1,0 +1,55 @@
+[project]
+name = "safran-fairy"
+dynamic = ["version"]
+description = "Les données SIM2 de Météo-France en un fichier NetCDF par variable, sur toute la chronique, publiées avec un catalogue STAC"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Louis Héraut", email = "louis.heraut@inrae.fr" }]
+keywords = ["SIM2", "SAFRAN", "ISBA", "MODCOU", "Météo-France", "NetCDF", "STAC", "réanalyse", "hydrométéorologie"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Natural Language :: French",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+    "Topic :: Scientific/Engineering :: Hydrology",
+]
+
+dependencies = [
+    "requests",
+    "pandas",
+    "pyarrow",
+    "netCDF4",
+    "python-dotenv",
+    "art",
+    "xarray",
+    "pyproj",
+    "boto3",
+]
+
+[project.optional-dependencies]
+# STAC schema conformance of the generated catalogue. Optional: without it this
+# one point of the check is skipped and the others still run.
+validation = ["stac_valid"]
+# Development: the tests, and the search for undefined names
+dev = ["pytest", "pyflakes"]
+
+[project.urls]
+Homepage = "https://github.com/lou-heraut/safran-fairy"
+"Catalogue" = "https://catalog.riverly-data-lake.inrae.fr"
+"Jeu de données source" = "https://www.data.gouv.fr/datasets/6569b27598256cc583c917a7"
+"Fiche Dataverse" = "https://doi.org/10.57745/BAZ12C"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["safran_fairy"]
+
+[tool.setuptools.dynamic]
+version = { attr = "safran_fairy.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

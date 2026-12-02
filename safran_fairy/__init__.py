@@ -13,6 +13,11 @@ Typical use:
     rejected = check(outputs)          # must be empty before publishing
 """
 
+# The single source of the version number: pyproject.toml reads it from here,
+# and CITATION.cff repeats it from the first release on, which
+# tests/test_version.py checks.
+__version__ = "1.0.0.dev0"
+
 from .sources import (Resource, check_inventory, data_resources, describe,
                       is_data_filename,
                       list_resources)
@@ -30,6 +35,7 @@ from .upload_s3 import (apply_s3_bucket_cors, apply_s3_bucket_policy,
 from .catalog import generate_stac_catalog
 
 __all__ = [
+    "__version__",
     "Resource", "list_resources", "data_resources", "describe",
     "check_inventory", "is_data_filename",
     "download", "remove_orphans", "decompress", "process", "already_converted", "split", "convert", "build", "check",

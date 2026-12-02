@@ -253,7 +253,7 @@ def _stac_schema(path: Path) -> tuple[list[str], list[str]]:
     """
     La conformité au schéma STAC, si « stac_valid » est installé.
 
-    La dépendance est facultative, comme le dit requirements.txt : son absence
+    La dépendance est facultative, comme le dit pyproject.toml : son absence
     retire ce contrôle et laisse tous les autres, elle ne fait échouer personne.
 
     Les schémas sont récupérés sur schemas.stacspec.org. Un document qui les

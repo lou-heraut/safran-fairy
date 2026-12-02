@@ -1,4 +1,4 @@
-.PHONY: help install install-prod install-service uninstall-service update \
+.PHONY: help install install-dev install-prod install-service uninstall-service update \
         run-all run-as-service run-setup \
         run-process run-download run-decompress run-split run-convert run-build \
         run-check run-upload run-ui run-clean \
@@ -30,13 +30,16 @@ help: ## Affiche cette aide
 
 # ─── INSTALLATION ────────────────────────────────────────────────────────────
 
-install: ## Installe le projet (virtualenv + dépendances) - dev
+install: ## Installe le projet : virtualenv et dépendances
 	@echo "$(GREEN)Installation de SAFRAN Fairy...$(NC)"
 	$(PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
-	$(PIP) install -r requirements.txt
+	$(PIP) install -e ".[validation]"
 	@echo "$(GREEN)✓ Installation terminée$(NC)"
 	@echo "Pour activer l'environnement : source $(VENV)/bin/activate"
+
+install-dev: install ## Ajoute les outils de développement, tests et pyflakes
+	$(PIP) install -e ".[validation,dev]"
 
 install-prod: ## Configure l'environnement de production
 	@echo "$(GREEN)Configuration de SAFRAN Fairy pour la prod...$(NC)"
@@ -66,7 +69,7 @@ uninstall-service: ## Désinstalle le service systemd
 update: ## Met à jour le projet depuis git
 	@echo "$(GREEN)Mise à jour du projet...$(NC)"
 	sudo git pull
-	sudo $(PIP) install --upgrade -r requirements.txt
+	sudo $(PIP) install --upgrade -e ".[validation]"
 	@echo "$(GREEN)✓ Mise à jour terminée$(NC)"
 
 

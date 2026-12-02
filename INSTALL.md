@@ -227,8 +227,12 @@ depuis les CSV déjà téléchargés, sans repasser par le réseau. Supprimer au
 ```bash
 cd /opt/safran-fairy
 sudo git pull
-sudo .python_env/bin/python -m pip install --upgrade -r requirements.txt
+sudo .python_env/bin/python -m pip install --upgrade -e ".[validation]"
 ```
+
+**Lire d'abord, dans [CHANGELOG.md](CHANGELOG.md), ce qui a changé depuis la
+version installée** : une mise à jour peut demander une action sur le serveur,
+et le journal des versions le dit.
 
 `config-prod.json` n'est pas versionné, donc `git pull` ne le met pas à jour :
 une clé ajoutée au code n'y arrive pas toute seule. Le pipeline refuse de

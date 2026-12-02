@@ -17,3 +17,5 @@ download_state.json
 __pycache__/
 04_data-output-prod/
 annexe-etp/
+*.egg-info/
+build/
