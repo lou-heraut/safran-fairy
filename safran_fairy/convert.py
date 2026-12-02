@@ -307,6 +307,6 @@ def convert(SPLIT_DIR, CONVERT_DIR, METADATA_VARIABLES_FILE,
             line(f"[{i}/{len(splited_files)}] {output_file.name}")
 
     if verbose:
-        summary(netcdf=len(converted_files),
-                volume=humain(sum(f.stat().st_size for f in converted_files)))
+        summary({"NetCDF": len(converted_files),
+                 "volume": humain(sum(f.stat().st_size for f in converted_files))})
     return converted_files

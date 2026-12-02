@@ -54,6 +54,6 @@ def decompress(DOWNLOAD_DIR, RAW_DIR, downloaded_files=None,
                  f"{humain(output_file.stat().st_size)}")
 
     if verbose:
-        summary(fichiers=len(decompressed),
-                volume=humain(sum(f.stat().st_size for f in decompressed)))
+        summary({"fichiers": len(decompressed),
+                 "volume": humain(sum(f.stat().st_size for f in decompressed))})
     return decompressed

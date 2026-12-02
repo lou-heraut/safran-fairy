@@ -50,9 +50,14 @@ def detail(message: str) -> None:
     print(f"          {message}")
 
 
-def summary(**valeurs) -> None:
-    """Le bilan d'une phase, calculé sur l'ensemble et non sur une unité."""
-    parts = [f"{cle.replace('_', ' ')} {valeur}" for cle, valeur in valeurs.items()]
+def summary(outcome: dict) -> None:
+    """
+    The outcome of a phase, computed over the whole phase and not over one unit.
+
+    The labels are displayed text, hence strings: as keyword names they had to
+    lose their accents.
+    """
+    parts = [f"{label} {value}" for label, value in outcome.items()]
     print(f"{_stamp()}  → {', '.join(parts)}")
 
 

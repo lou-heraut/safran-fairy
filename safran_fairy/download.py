@@ -205,9 +205,9 @@ def download(STATE_FILE, DOWNLOAD_DIR, METEO_BASE_URL, METEO_DATASET_ID,
             else:
                 failed.append(resource)
 
-    summary(pris=len(downloaded), echecs=len(failed),
-            volume=humain(sum(r.size or 0 for r in downloaded)),
-            duree=str(total))
+    summary({"pris": len(downloaded), "échecs": len(failed),
+             "volume": humain(sum(r.size or 0 for r in downloaded)),
+             "durée": str(total)})
 
     data = [r for r in downloaded if r.is_data]
     return sorted(data, key=lambda r: (r.kind == "rolling", r.year or 0))

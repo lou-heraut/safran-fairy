@@ -250,7 +250,7 @@ def build(CONVERT_DIR, OUTPUT_DIR, variables: list[str] | None = None,
             built.append(build_variable(variable, found[variable], OUTPUT_DIR,
                                         force=force))
 
-    summary(sorties=len(built),
-            volume=humain(sum(f.stat().st_size for f in built)),
-            duree=str(total))
+    summary({"sorties": len(built),
+             "volume": humain(sum(f.stat().st_size for f in built)),
+             "durée": str(total)})
     return built

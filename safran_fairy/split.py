@@ -108,6 +108,6 @@ def split(RAW_DIR, SPLIT_DIR, decompressed_files=None,
                  f"{len(ecrits)} variable(s)")
 
     if verbose:
-        summary(parquet=len(splited_files),
-                volume=humain(sum(f.stat().st_size for f in splited_files)))
+        summary({"Parquet": len(splited_files),
+                 "volume": humain(sum(f.stat().st_size for f in splited_files))})
     return splited_files

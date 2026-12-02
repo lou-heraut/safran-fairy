@@ -96,6 +96,6 @@ def process(sources, DOWNLOAD_DIR, RAW_DIR, SPLIT_DIR, CONVERT_DIR,
             traites.append(source)
             line(f"{rang} {humain(brut):>9s} → {len(netcdf):2d} NetCDF   {chrono}")
 
-    summary(sources=len(sources), traitees=len(traites), ignorees=ignores,
-            lu=humain(volume), duree=str(total))
+    summary({"sources": len(sources), "traitées": len(traites), "ignorées": ignores,
+             "lu": humain(volume), "durée": str(total)})
     return traites

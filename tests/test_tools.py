@@ -36,7 +36,7 @@ def test_durations_read_at_the_scale_that_matters():
 
 
 def test_a_summary_is_one_timestamped_line(capsys):
-    summary(sains=26, rejetes=0)
+    summary({"sains": 26, "rejetés": 0})
     out = capsys.readouterr().out
     assert out.count("\n") == 1
-    assert out.rstrip().endswith("→ sains 26, rejetes 0")
+    assert out.rstrip().endswith("→ sains 26, rejetés 0")

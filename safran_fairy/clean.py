@@ -68,7 +68,7 @@ def clean_local(directory, keep: list[Path] | None = None) -> list[Path]:
             removed.append(entry["path"])
 
     if removed:
-        summary(supprimes=len(removed), dossier=os.path.abspath(directory))
+        summary({"supprimés": len(removed), "dossier": os.path.abspath(directory)})
     return removed
 
 
@@ -115,5 +115,5 @@ def clean_s3(S3_BUCKET: str,
             except Exception as error:
                 line(f"❌ {Path(entry['key']).name} : {error}")
 
-    summary(supprimes=len(removed))
+    summary({"supprimés": len(removed)})
     return removed

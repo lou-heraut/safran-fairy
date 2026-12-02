@@ -386,5 +386,5 @@ def generate_stac_catalog(CATALOG_DIR,
         ecrits.append(chemin)
 
     avec_empreinte = sum(1 for f in retenus.values() if f.get("checksum"))
-    summary(version=STAC_VERSION, items=len(items), empreintes=avec_empreinte)
+    summary({"version": STAC_VERSION, "items": len(items), "empreintes": avec_empreinte})
     return ecrits

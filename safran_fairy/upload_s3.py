@@ -94,7 +94,7 @@ def list_s3_files(S3_BUCKET: str,
                     line(obj['Key'])
 
     if verbose:
-        summary(objets=len(files), prefixe=f"{S3_BUCKET}/{S3_PREFIX}")
+        summary({"objets": len(files), "préfixe": f"{S3_BUCKET}/{S3_PREFIX}"})
     return files
 
 
@@ -197,7 +197,7 @@ def upload_s3(local_paths: list,
             line(f"❌ {Path(s3_key).name} : {e}")
             not_uploaded.append(local_path)
 
-    summary(envoyes=len(local_paths) - len(not_uploaded), echecs=len(not_uploaded))
+    summary({"envoyés": len(local_paths) - len(not_uploaded), "échecs": len(not_uploaded)})
     return not_uploaded
 
 def delete_s3_files(keys: list,
@@ -214,4 +214,4 @@ def delete_s3_files(keys: list,
     for key in keys:
         s3.delete_object(Bucket=S3_BUCKET, Key=key)
         line(f"🗑️  {key}")
-    summary(supprimes=len(keys))
+    summary({"supprimés": len(keys)})

@@ -230,7 +230,7 @@ def check(paths=None, OUTPUT_DIR=None) -> list[Path]:
         else:
             line(f"✅ {path.name}")
 
-    summary(sains=len(paths) - len(failed), rejetes=len(failed))
+    summary({"sains": len(paths) - len(failed), "rejetés": len(failed)})
     if failed:
         line("⚠️  aucune publication ne doit avoir lieu")
 
@@ -447,8 +447,8 @@ def check_catalog(stac_files, METADATA_VARIABLES_FILE=None,
             for avertissement in avertissements:
                 detail(f"- {avertissement}")
 
-    summary(sains=len(stac_files) - len(failed), rejetes=len(failed),
-            avec_reserve=signales)
+    summary({"sains": len(stac_files) - len(failed), "rejetés": len(failed),
+             "avec réserve": signales})
     if failed:
         line("⚠️  le catalogue ne doit pas être publié dans cet état")
     return failed
