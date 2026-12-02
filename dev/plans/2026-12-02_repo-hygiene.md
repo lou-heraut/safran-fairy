@@ -49,7 +49,7 @@ construit à l'identique dans quatre fonctions.
 - [x] publication réservée au serveur (`ecaed0a`), avec un cas de
       `verifier_reprise.py` qui le prouve et a été éprouvé en cassant le
       garde-fou.
-- [x] ETP Hargreaves retirée (`2ad19d3`).
+- [x] ETP Hargreaves retirée (`358bccc`).
 - [x] fiche Dataverse : dépôt de code, emprise, description de la grille et
       lien JSON de `data-access.html`, publiés en version 13. Description et
       sujets du dépôt GitHub.
