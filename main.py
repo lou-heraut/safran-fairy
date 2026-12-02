@@ -134,6 +134,18 @@ def main() -> None:
         for etape in etapes:
             setattr(args, etape, True)
 
+    # Writing to the bucket is reserved to production. A workstation reads the
+    # same bucket name from config.json, so a trial run there would otherwise
+    # replace the published files and catalogue with whatever it just built.
+    # Checked after --all is expanded, since running with no option implies it.
+    writes = [f"--{e}" for e in ("setup", "upload", "ui", "clean") if getattr(args, e)]
+    if writes and MODE != "prod":
+        raise SystemExit(
+            f"\n❌ {' '.join(writes)} écrit sur le bucket, ce que seul MODE=prod "
+            f"autorise (MODE vaut ici « {MODE} »).\n"
+            f"   Pour dérouler la chaîne sans rien publier :\n"
+            f"   main.py --download --decompress --split --convert --build --check\n")
+
     print_welcome(WELCOME_FILE)
     variables = args.variables
 

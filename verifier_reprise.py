@@ -176,6 +176,22 @@ def main() -> int:
         if casse:
             print("   " + (rendu.stderr or rendu.stdout).strip().splitlines()[-1])
 
+    print("\nHORS PRODUCTION, RIEN NE S'ÉCRIT SUR LE BUCKET\n")
+    # Le poste de développement lit le même nom de bucket que le serveur. Les
+    # clés passées ici sont factices : si le garde-fou cédait, l'écriture
+    # échouerait au lieu de remplacer ce qui est en ligne.
+    factices = {"MODE": "dev", "S3_ACCESS_KEY": "refusee-par-le-test",
+                "S3_SECRET_KEY": "refusee-par-le-test"}
+    for options in (["--upload"], ["--ui"], ["--setup"]):
+        rendu = subprocess.run([sys.executable, "main.py", *options],
+                               capture_output=True, text=True,
+                               env={**os.environ, "CONFIG_FILE": str(config_essai),
+                                    **factices})
+        refuse = rendu.returncode != 0 and "seul MODE=prod" in rendu.stderr
+        echecs += not refuse
+        print(f"{'✅' if refuse else '❌'} main.py {' '.join(options):46s} "
+              f"{'refusé' if refuse else 'NON REFUSÉ'}")
+
     shutil.rmtree(bac, ignore_errors=True)
     print(f"\n{'✅ tout est conforme' if not echecs else f'❌ {echecs} écart(s)'}")
     return 1 if echecs else 0

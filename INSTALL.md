@@ -88,7 +88,10 @@ sudo cp config.json.dist config-prod.json
 ```
 
 `.env` désigne le fichier de configuration à utiliser, ce qui permet de garder
-des chemins de développement et des chemins de production côte à côte :
+des chemins de développement et des chemins de production côte à côte. **Il
+dit aussi si la machine publie** : avec une autre valeur que `MODE=prod`,
+`main.py` refuse toute étape qui écrit sur le bucket. Un poste de
+développement garde le `MODE=dev` de `env.dist`, le serveur porte :
 
 ```bash
 MODE=prod

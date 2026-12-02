@@ -210,10 +210,16 @@ fichier revenu en arrière. Pour éprouver une régression, casser puis annuler
 avec `git checkout -- <fichier>`, jamais avec une copie.
 
 ```bash
-python main.py --all --variables T          # la chaîne entière, sur une variable
-stac-valid batch $(find 05_catalog -name '*.json')   # zéro invalide attendu
+python main.py --download --decompress --split --convert --build --check --variables T
 gdalinfo NETCDF:"04_data-output/T_*.nc":T   # Origin et Pixel Size renseignés
 ```
+
+**Publier est réservé au serveur.** `config.json` désigne le même bucket que
+la production, et `main.py` refuse `--setup`, `--upload`, `--ui` et `--clean`
+quand `MODE` ne vaut pas `prod`, comme l'exécution sans option qui les
+implique. Les cibles `make run-*` passent par `sudo -u safran-fairy` et ne
+servent que sur le serveur. Le catalogue se valide à sa génération, par
+`check_catalog()`.
 
 Et pour le fond :
 
