@@ -1,10 +1,10 @@
 # Notes pour Claude Code
 
-Trois documents se partagent le travail, et celui-ci ne répète aucun des deux
-autres. [README.md](README.md) décrit **les données** pour qui veut s'en servir.
+Trois documents se partagent le travail, et celui-ci ne répète aucun d'eux.
+[README.md](README.md) décrit **les données** pour qui veut s'en servir.
 [INSTALL.md](INSTALL.md) décrit **l'exploitation** du service.
 [chantier.md](chantier.md) porte **l'état du chantier** en cours. Ce fichier ne
-contient que ce qui n'est ni dans l'un ni dans l'autre : les conventions, et les
+contient que ce qui n'est dans aucun des trois : les conventions, et les
 faits mesurés qu'on risquerait de « corriger » par erreur.
 
 ## Contexte
@@ -167,7 +167,7 @@ et la forme d'origine reste dans le fichier de variables.
 millimètres, dont l'unité n'est pas convertible vers l'unité canonique CF en
 kilogrammes par mètre carré, plus SWI et SSWI_10J qui n'ont pas d'équivalent.
 Leur en donner un imposerait de changer l'étiquette d'unité. C'est un choix,
-tranché avec Louis, pas un oubli.
+tranché avec Lou, pas un oubli.
 
 Les fenêtres d'agrégation se lisent à deux niveaux. **L'étiquette est
 documentée**, par la fiche `sim-quotidienne-parametres` que `00_data-download`
@@ -197,7 +197,7 @@ que deux imports manquants sont partis en production l'un après l'autre :
 lancer le script avec une seule option ne couvre que le chemin de cette option.
 
 ```bash
-python -m pyflakes main.py safran_fairy/*.py verifier_reprise.py   # noms non définis
+python -m pyflakes *.py safran_fairy/*.py mesures/*.py              # noms non définis
 python verifier_reprise.py                                          # reprise et chaîne entière
 ```
 

@@ -117,7 +117,8 @@ sudo make install-service
 ```
 
 `install-service` crée l'utilisateur système, les dossiers avec les bons droits,
-installe le timer et le démarre. L'exécution est quotidienne à 02:00 UTC.
+installe le timer et le démarre. L'exécution est quotidienne à 02:00, à l'heure
+locale du serveur : `safran-sync.timer` ne précise pas de fuseau.
 
 ## Lancer
 
