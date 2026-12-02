@@ -59,31 +59,43 @@ interface de navigation ne voient un téléchargement : les assets pointent
 directement sur le S3, et le fichier va du stockage au client. Le stockage
 répond `Server: StorageGRID/11.9.0.15`, constaté le 2 décembre.
 
-D'après la documentation NetApp, lue par les extraits d'un moteur de recherche
-parce que ses pages refusent la lecture automatique, chaque lecture réussie
-produit un message d'audit `SGET`
-([11.9](https://docs.netapp.com/us-en/storagegrid-119/audit/sget-s3-get.html)),
-qui porte le bucket et la clé d'accès, vide pour un accès anonyme. Les
-notifications de bucket ne couvrent que la création, la suppression et la
-restauration, aucune lecture
+**Le propriétaire d'un bucket n'a aucun journal des lectures.** La
+documentation de StorageGRID 11.9 le tranche, lue le 3 décembre 2026 dans ses
+sources publiées sur GitHub
+([NetAppDocs/storagegrid-119](https://github.com/NetAppDocs/storagegrid-119)),
+parce que le site de NetApp refuse la lecture automatique. La liste des
+opérations S3 prises en charge, qui dit ne contenir que celles-là, n'a ni
+`PutBucketLogging` ni `GetBucketLogging`
+(`s3/quick-reference-support-for-aws-apis.adoc`,
+`s3/operations-on-buckets.adoc`). Les notifications de bucket ne couvrent que
+la création, la suppression et la restauration
 ([notifications](https://docs.netapp.com/us-en/storagegrid/tenant/understanding-notifications-for-buckets.html)).
-Ces journaux d'audit sont vraisemblablement du côté des administrateurs de la
-grille, pas du locataire. Non vérifié : si StorageGRID offre au propriétaire
-d'un bucket un journal d'accès à la manière d'AWS (`PutBucketLogging`), ou des
-statistiques par bucket visibles du locataire.
+Ce que voit un locataire se limite à l'espace occupé et au nombre d'objets
+(`monitor/monitoring-tenant-activity.adoc`).
+
+**Les lectures sont dans le journal d'audit de la grille**, du côté de ses
+administrateurs. Chaque lecture réussie y laisse un message `SGET`
+([11.9](https://docs.netapp.com/us-en/storagegrid-119/audit/sget-s3-get.html))
+qui porte le bucket (`S3BK`), la clé de l'objet (`S3KY`), l'adresse IP du
+client (`SAIP`), la taille lue (`CSIZ`), la plage d'octets d'une lecture
+partielle avec la taille totale de l'objet (`RANG`), et la clé d'accès, vide
+pour un accès anonyme (`S3AK`).
 
 **L'ordre retenu est d'épuiser d'abord ce que le projet peut faire seul**, sans
 solliciter l'infrastructure tant qu'il n'est pas sûr d'en avoir besoin, et sans
 construire un service de comptage :
 
-1. interroger le bucket avec les clés du projet, en lecture seule
-   (`get_bucket_logging`, et ce que l'API S3 de StorageGRID expose d'autre), ce
-   qui demande l'accord de Lou au moment de le faire ;
-2. si rien n'en sort, demander à MESO@LR un extrait des `SGET` sur
-   `riverly-data-lake/data/safran-fairy/` ;
+1. interroger le bucket avec les clés du projet : fermé par la documentation
+   le 3 décembre 2026, il n'y a rien à interroger du côté du locataire ;
+2. demander à MESO@LR si les lectures des clients sont auditées, combien de
+   temps le journal est gardé, et un extrait des `SGET` sur
+   `riverly-data-lake/data/safran-fairy/`. Une adresse IP est une donnée
+   personnelle au sens du RGPD (CJUE, Breyer, C-582/14, 2016) : demander les
+   adresses tronquées ou hachées, ou des comptes faits de leur côté ;
 3. en dernier recours, faire passer les liens par une redirection comptée, ce
    qui change les `href` publiés et ajoute un serveur dont tout dépend.
 
 Quelle que soit la piste, une requête n'est pas un téléchargement : une lecture
-à distance fait une requête par plage d'octets, et les noms changent chaque
-jour. Compter les `.nc` par variable, par client et par jour.
+à distance fait une requête par plage d'octets, ce que `RANG` permet de
+reconnaître, et les noms changent chaque jour. Compter les `.nc` par variable,
+par client et par jour.
