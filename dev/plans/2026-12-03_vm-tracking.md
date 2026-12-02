@@ -4,6 +4,12 @@
 suite attend les réponses de Lou aux questions de la fin, puis se mène étape
 par étape, chacune dans le dépôt qu'elle touche.
 
+**Une réserve de Lou, à lever d'abord** (3 décembre 2026) : un petit outil
+commun, à part, pour compter selon COUNTER, ne le convainc pas encore
+complètement. La capture au frontal et les règles COUNTER ne sont pas en
+cause, seulement la forme de ce qui compte. C'est la question 1, à reprendre
+ensemble avant toute étape, pour converger.
+
 Ce plan dépasse safran-fairy. Il est né ici, de la question du comptage des
 téléchargements, et il couvre tous les services publics de la VM. Il reste ici
 tant que la pièce commune n'a pas son dépôt (question 1), qui le reprendra.
@@ -285,8 +291,9 @@ le même journal commun.
 Chaque étape se pose et se vérifie seule. « Lou » marque un geste sur la VM,
 que Claude prépare sans le faire.
 
-1. **Les réponses de Lou** aux questions ci-dessous. Puis créer le dépôt
-   commun et y reprendre ce plan.
+1. **Les réponses de Lou** aux questions ci-dessous, la première d'abord.
+   Les étapes qui suivent sont écrites pour un outil commun : les
+   récrire si une autre forme est retenue.
 2. **La capture.** `vm-usage.conf` dans le dépôt commun. Lou l'active
    (`a2enconf`, `apachectl configtest`, rechargement). Vérifier qu'une requête
    sur le catalogue et une sur card-api y laissent chacune leur ligne, et que
@@ -314,11 +321,22 @@ que Claude prépare sans le faire.
 ## Questions pour Lou
 
 À reposer telles quelles en reprenant ce plan. Chacune porte une
-recommandation.
+recommandation, sauf la première, qui se discute.
 
-1. **Où vit la pièce commune.** Un dépôt neuf et petit, à nommer, plutôt que
-   card-api ou le dépôt du catalogue : la loger chez l'un lierait des
-   services qui n'ont rien à voir. Recommandé : un dépôt neuf.
+1. **La forme de ce qui compte, et où elle vit.** C'est la réserve de Lou :
+   l'outil commun à part ne le convainc pas encore. Les formes à confronter,
+   sans en avoir tranché aucune :
+   - un outil commun, dans un dépôt neuf, comme le propose ce plan
+   - une bibliothèque partagée plutôt qu'un outil : chaque service compte
+     ses propres lignes du journal commun, dans sa tâche à lui, avec les
+     mêmes règles
+   - commencer dans safran-fairy seul, dans son run de nuit, et n'en
+     extraire une pièce commune que le jour où un second service en a
+     besoin
+   - le loger dans card-api ou dans le dépôt du catalogue, ce qui lierait
+     des services qui n'ont rien à voir
+   Ce qui ne bouge pas d'une forme à l'autre : le journal commun d'Apache,
+   les règles COUNTER, une déclaration par service.
 2. **Les durées de conservation.** Le journal brut d'Apache, IP en clair :
    les 14 jours d'Ubuntu suffisent, puisque les comptes en sont tirés chaque
    nuit. Les comptes, anonymes : sans limite. À valider avec le délégué à la
@@ -367,8 +385,9 @@ recommandation.
 
 ## Où reprendre
 
-Rien n'est fait. Commencer par les questions, puis l'étape 2, qui ne change
-rien de ce qui est publié et donne tout de suite la matière à compter.
+Rien n'est fait. Commencer par la réserve de Lou et la question 1, puis
+l'étape 2, la capture, qui vaut pour toutes les formes, ne change rien de
+ce qui est publié, et donne tout de suite la matière à compter.
 
 ## Sources
 

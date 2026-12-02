@@ -60,4 +60,5 @@ Le stockage ne donne au propriétaire du bucket aucun journal des lectures,
 mais le catalogue est la porte de presque tous les téléchargements. Ses liens
 passeraient par une redirection sur l'Apache de la VM, qui sert déjà STAC
 Browser et card-api, et un outil commun aux services de la VM compterait selon
-les règles COUNTER. Le plan attend les réponses de Lou à ses questions.
+les règles COUNTER. Rien n'est engagé : la forme de cet outil ne convainc
+pas encore Lou, et se discute d'abord (question 1 du plan).

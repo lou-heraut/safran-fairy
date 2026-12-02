@@ -95,7 +95,8 @@ prouve rien. `pytest -m "not integration"` pour un essai rapide en cours de
 travail, jamais avant un commit qui touche au code.
 
 Quand le contenu produit peut changer, la chaîne sans publication sur une
-variable, puis le géoréférencement. Les cibles `make run-*` passent par
+variable, puis le géoréférencement : un quart d'heure à cache vide, sans
+`--download` (mesuré le 3 décembre 2026). Les cibles `make run-*` passent par
 `sudo -u safran-fairy` et ne servent que sur le serveur.
 
 ```bash
@@ -112,7 +113,9 @@ par pas de temps, une variable en float32 plus `crs`, `latitude` et
 
 Ne jamais restaurer un fichier depuis une sauvegarde prise avant d'autres
 modifications : c'est ainsi qu'une refonte de `process.py` a disparu en silence.
-Pour éprouver une régression, casser puis annuler avec `git checkout --`.
+Pour éprouver une régression, casser puis annuler avec `git checkout --`, sur
+un fichier sans autre modification en cours : la commande les emporte aussi,
+ce qui est arrivé le 3 décembre 2026.
 
 ## Licence
 
