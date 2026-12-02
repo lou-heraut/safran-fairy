@@ -52,50 +52,12 @@ les URL publiques.
   jeu, déposé dans `04_data-output`, partirait sur le S3 et dans le catalogue.
   Rien ne l'y met aujourd'hui, mais rien ne l'empêche.
 
-## Compter les téléchargements
+## Compter les téléchargements, dans un suivi commun à la VM
 
-Ouverte le 2 décembre 2026, rien n'est tranché. Ni le catalogue ni son
-interface de navigation ne voient un téléchargement : les assets pointent
-directement sur le S3, et le fichier va du stockage au client. Le stockage
-répond `Server: StorageGRID/11.9.0.15`, constaté le 2 décembre.
-
-**Le propriétaire d'un bucket n'a aucun journal des lectures.** La
-documentation de StorageGRID 11.9 le tranche, lue le 3 décembre 2026 dans ses
-sources publiées sur GitHub
-([NetAppDocs/storagegrid-119](https://github.com/NetAppDocs/storagegrid-119)),
-parce que le site de NetApp refuse la lecture automatique. La liste des
-opérations S3 prises en charge, qui dit ne contenir que celles-là, n'a ni
-`PutBucketLogging` ni `GetBucketLogging`
-(`s3/quick-reference-support-for-aws-apis.adoc`,
-`s3/operations-on-buckets.adoc`). Les notifications de bucket ne couvrent que
-la création, la suppression et la restauration
-([notifications](https://docs.netapp.com/us-en/storagegrid/tenant/understanding-notifications-for-buckets.html)).
-Ce que voit un locataire se limite à l'espace occupé et au nombre d'objets
-(`monitor/monitoring-tenant-activity.adoc`).
-
-**Les lectures sont dans le journal d'audit de la grille**, du côté de ses
-administrateurs. Chaque lecture réussie y laisse un message `SGET`
-([11.9](https://docs.netapp.com/us-en/storagegrid-119/audit/sget-s3-get.html))
-qui porte le bucket (`S3BK`), la clé de l'objet (`S3KY`), l'adresse IP du
-client (`SAIP`), la taille lue (`CSIZ`), la plage d'octets d'une lecture
-partielle avec la taille totale de l'objet (`RANG`), et la clé d'accès, vide
-pour un accès anonyme (`S3AK`).
-
-**L'ordre retenu est d'épuiser d'abord ce que le projet peut faire seul**, sans
-solliciter l'infrastructure tant qu'il n'est pas sûr d'en avoir besoin, et sans
-construire un service de comptage :
-
-1. interroger le bucket avec les clés du projet : fermé par la documentation
-   le 3 décembre 2026, il n'y a rien à interroger du côté du locataire ;
-2. demander à MESO@LR si les lectures des clients sont auditées, combien de
-   temps le journal est gardé, et un extrait des `SGET` sur
-   `riverly-data-lake/data/safran-fairy/`. Une adresse IP est une donnée
-   personnelle au sens du RGPD (CJUE, Breyer, C-582/14, 2016) : demander les
-   adresses tronquées ou hachées, ou des comptes faits de leur côté ;
-3. en dernier recours, faire passer les liens par une redirection comptée, ce
-   qui change les `href` publiés et ajoute un serveur dont tout dépend.
-
-Quelle que soit la piste, une requête n'est pas un téléchargement : une lecture
-à distance fait une requête par plage d'octets, ce que `RANG` permet de
-reconnaître, et les noms changent chaque jour. Compter les `.nc` par variable,
-par client et par jour.
+Ouvert le 2 décembre 2026, devenu un plan le 3 :
+[dev/plans/2026-12-03_vm-tracking.md](dev/plans/2026-12-03_vm-tracking.md).
+Le stockage ne donne au propriétaire du bucket aucun journal des lectures,
+mais le catalogue est la porte de presque tous les téléchargements. Ses liens
+passeraient par une redirection sur l'Apache de la VM, qui sert déjà STAC
+Browser et card-api, et un outil commun aux services de la VM compterait selon
+les règles COUNTER. Le plan attend les réponses de Lou à ses questions.
