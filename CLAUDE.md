@@ -184,8 +184,7 @@ La règle reproduit les dix-neuf bornes encodées dans la fiche de variables,
 et `PE` portent « cumul quotidien ]06UTC-06UTC] ». C'est cohérent, la FAO-56
 Penman-Monteith se calculant à partir d'entrées aux fenêtres différentes,
 `TSUP_H` en ]06UTC-06UTC], `TINF_H` en ]18UTC-18UTC], `FF`, `HU`, `SSI` et `DLI`
-en ]00UTC-00UTC] : aucune fenêtre unique ne la décrit. L'ETP FAO Hargreaves de
-l'annexe est dans le même cas. **Ne pas leur rendre le `]06UTC-06UTC]` et le
+en ]00UTC-00UTC] : aucune fenêtre unique ne la décrit. **Ne pas leur rendre le `]06UTC-06UTC]` et le
 `time_bnds` que la fiche de variables leur donnait à tort jusqu'au 9 septembre**,
 par analogie avec leurs voisines.
 
@@ -197,7 +196,7 @@ que deux imports manquants sont partis en production l'un après l'autre :
 lancer le script avec une seule option ne couvre que le chemin de cette option.
 
 ```bash
-python -m pyflakes *.py safran_fairy/*.py mesures/*.py              # noms non définis
+python -m pyflakes *.py safran_fairy/*.py                           # noms non définis
 python verifier_reprise.py                                          # reprise et chaîne entière
 ```
 

@@ -117,30 +117,6 @@ publique de l'entrepôt.
       du service, y compris dans le préfixe S3 et les identifiants STAC.
 - [ ] `pyproject.toml` à la place de `requirements.txt`, avec `SCRIPT_VERSION`
       comme version unique de vérité, propagée à `CITATION.cff`.
-- [ ] **trancher la place des scripts de mesure, et celle de l'annexe.**
-      `mesures/` a été créé le 9 septembre pour ne pas perdre `alignement.py` et
-      `profils.py`, qui fondent les chiffres que l'attribut `comment` du fichier
-      Hargreaves et le commit `8a96753` citent. La disposition, elle, reste à
-      décider.
-
-      Ce qui est vérifié : les deux voisins mettent leur point d'entrée à la
-      racine, `download_onde.py` et `download_vigieau.py`, avec un seul dossier
-      de paquet, un `pyproject.toml`, et ni `scripts/` ni `tools/`.
-      `etp_hargreaves.py` à la racine est donc conforme à la famille, et
-      `verifier_reprise.py` a son analogue exact dans `verifier_vigieau.py`.
-
-      Ce qui n'a pas de convention, c'est une troisième nature de fichier : du
-      code lancé une seule fois, que personne ne relance, mais qui fonde une
-      affirmation publiée. D'où `mesures/`, qui est une proposition et pas une
-      décision. `script_create_grid.R` est laissé à la racine à dessein : c'est
-      un utilitaire qui fabrique `resources/grid-SIM.gpkg`, pas une mesure.
-
-      Si la disposition est retenue, restent à faire : fondre `alignement.py` et
-      `profils.py`, qui répondent à une seule question, celle de la fenêtre de
-      l'ETP ; et, avec le renommage déjà prévu de `main.py` en `sync_sim2.py`,
-      renommer `etp_hargreaves.py` en `sync_etp_hargreaves.py`. La racine prend
-      alors une forme qui se lit sans ouvrir un fichier, deux `sync_*` et un
-      `verifier_*`.
 - [x] **affichages refondus.** Ils supposaient que chaque étape ne tournait
       qu'une fois : depuis la boucle, `tprint` était appelé 210 fois et chaque
       `RÉSUMÉ` portait sur un seul fichier. La phase de traitement passe de
@@ -177,9 +153,9 @@ publique de l'entrepôt.
       réellement passés en ligne.
 - [ ] refuser à la publication un fichier dont la variable n'est pas déclarée
       dans le fichier de métadonnées. `parse_filename` reconnaît
-      `ETP_Q_H0175_QUOT_SIM2_…` comme une sortie valide : un fichier de la
-      production annexe déposé dans `04_data-output` partirait sur le S3 et
-      dans le catalogue. Rien ne l'y met aujourd'hui, mais rien ne l'empêche.
+      `ETP_Q_H0175_QUOT_SIM2_…` comme une sortie valide : un fichier étranger
+      au jeu, déposé dans `04_data-output`, partirait sur le S3 et dans le
+      catalogue. Rien ne l'y met aujourd'hui, mais rien ne l'empêche.
 
 ## Ce que vérifie le contrôle du catalogue
 
@@ -209,41 +185,6 @@ pas encore arrivé.
    là après régénération.
 7. **La licence déclarée est celle des données.** Licence Ouverte 2.0 d'Etalab,
    jamais celle du code.
-
-## Production annexe, l'ETP FAO Hargreaves
-
-Faite le 9 septembre. Météo-France publie, à côté de SIM2, une ETP calculée par
-la formule FAO dont le terme de rayonnement est estimé par Hargreaves à
-coefficient 0,175, destinée aux comparaisons avec les projections DRIAS,
-Explore2 et TRACC. Même grille SAFRAN, même schéma CSV, 1970 à 2024.
-
-`etp_hargreaves.py` en fait un NetCDF au format du pipeline, dans `annexe-etp/`.
-**Rien n'est publié**, ni sur le S3 ni dans le catalogue, et le service ne voit
-rien de ce que ce script écrit : son jeu de données, son dossier, sa fiche de
-métadonnées, `resources/etp-hargreaves-variables_2026-09-09.csv`. Le
-format n'y est pas réécrit, il vient de `convert.create_netcdf()` et le contrôle
-de `check.check_file()`, le code même qui garde ce qui part en ligne.
-
-Une seule chose a bougé dans le pipeline : `_check_time()` et `check_file()`
-acceptent un `first_day` qui vaut par défaut le 1958-08-01. L'assertion est
-déplacée, pas relâchée, et `verifier_reprise.py` passe inchangé.
-
-```
-sortie   ETP_Q_H0175_QUOT_SIM2_19700101-20241231.nc, 587,1 Mo
-          20 089 pas, 1970-01-01 à 2024-12-31, sans trou ni doublon
-          134 x 143, 9 892 points renseignés, contrôle sain
-sources  921,0 Mo, 6 décennies, 5,2 Go décompressés
-durées   conversion 25 s par décennie, assemblage 7 min 05, 9 min 07 en tout
-          pour un passage où une décennie était déjà convertie
-mémoire  4,3 Go au pic, sur une décennie de 36,1 M lignes
-```
-
-**Le piège : cinq des six sources sont des archives ZIP** portant l'extension
-`.csv.gz`, seule 2020-2024 est un vrai gzip. Constaté sur les octets d'en-tête,
-`PK\x03\x04` contre `\x1f\x8b`. L'outil `gzip` du système lit un ZIP à membre
-unique sans rien dire, le module `gzip` de Python refuse par « Not a gzipped
-file » : le piège est donc invisible en ligne de commande. `extract()` lit
-l'en-tête plutôt que le nom.
 
 ## Questions ouvertes
 
